@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}用户协议 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}about_page{% endblock %}
+{% block content %}
+<div class="page_header"><h1>YQZXHUB NEXT 用户协议</h1></div>
+<div class="static_page_content">
+  <section>
+    <h2>1. 账号</h2>
+    <p>你应妥善保管账户名称和密码。使用该账号在客户端登录、下载游戏和保存存档的行为视为你本人的操作。</p>
+  </section>
+  <section>
+    <h2>2. 客户端与本地数据</h2>
+    <p>客户端会把游戏文件下载到客户端目录的 <code>yqzxapp</code> 文件夹，把本地存档放在 <code>user/save</code> 文件夹。请在移动或删除客户端目录前自行备份重要存档。</p>
+  </section>
+  <section>
+    <h2>3. 内容与点数</h2>
+    <p>商店中的游戏和装饰都用点数结算。点数只用于兑换装饰和获取作品，不提供充值，也不兑换现金。</p>
+  </section>
+  <section>
+    <h2>4. 使用规范</h2>
+    <p>请勿利用本服务发布违法、侵权或恶意内容，也不要尝试破坏服务器、绕过权限或干扰其他用户。</p>
+  </section>
+  <section>
+    <h2>5. 免责声明</h2>
+    <p>本服务按现状提供。因网络、设备、游戏本身或不可抗力造成的存档丢失、下载中断等问题，我们会尽力协助，但不承担由此产生的间接损失。</p>
+  </section>
+  <p><a href="{{ url_for('register') }}">返回注册</a> · <a href="{{ url_for('login') }}">返回登录</a></p>
+</div>
+{% endblock %}

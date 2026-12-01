@@ -1,0 +1,53 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 数据看板 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <div class="version_head">
+        <div>
+          <h2>数据看板</h2>
+          <p class="hint">来自商店的真实数据，展示作品的核心指标与近 30 天趋势。</p>
+        </div>
+        <div class="version_meta"><span class="mono">AppID {{ game.id }}</span></div>
+      </div>
+      <div class="analytics_grid">
+        <div class="metric_card accent"><span class="mk">拥有玩家</span><span class="mv">{{ owners }}</span><span class="ms">累计加入库</span></div>
+        <div class="metric_card"><span class="mk">评测总数</span><span class="mv">{{ total_reviews }}</span><span class="ms">玩家撰写</span></div>
+        <div class="metric_card"><span class="mk">好评率</span><span class="mv">{{ good_rate }}%</span><span class="ms">推荐占比</span></div>
+        <div class="metric_card"><span class="mk">愿望单</span><span class="mv">{{ wish_count }}</span><span class="ms">被收藏</span></div>
+        <div class="metric_card"><span class="mk">已发放密钥</span><span class="mv">{{ keys_used }}/{{ keys_total }}</span><span class="ms">已用 / 总数</span></div>
+        <div class="metric_card"><span class="mk">云存档文件</span><span class="mv">{{ saves_count }}</span><span class="ms">玩家上传</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>近 30 天新增拥有者</h2>
+      <div class="chart_legend"><span><i class="legend_a"></i>新增拥有者</span><span><i class="legend_b"></i>新增评测</span></div>
+      <div class="bar_chart">
+        {% for i in range(30) %}
+        <div class="bar_col" title="{{ days[i] }}：新增 {{ owners_series[i] }} 人 / {{ review_series[i] }} 篇评测">
+          <div class="bar dual" style="height: {{ (owners_series[i] / peak * 100)|round(1) }}%"></div>
+          <div class="bar dual" style="height: {{ (review_series[i] / peak * 100)|round(1) }}%"></div>
+          {% if loop.index % 5 == 1 %}<div class="bar_label">{{ days[i] }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>运营建议</h2>
+      <p class="hint">
+        {% if total_reviews == 0 %}
+        还没有玩家评测。可以在「公告运营」发布一条更新说明，引导玩家留下反馈。
+        {% elif good_rate < 70 %}
+        当前好评率偏低，建议查看「评测与反馈」了解玩家诉求并及时回复。
+        {% else %}
+        作品口碑良好。保持版本更新并回复玩家评测，有助于维持活跃度。
+        {% endif %}
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}

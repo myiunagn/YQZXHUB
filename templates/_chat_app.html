@@ -1,0 +1,156 @@
+{% from "macros.html" import user_avatar with context %}
+{% macro person_row(person) -%}
+<button type="button" class="chat_person{% if with_id == person.id %} on{% endif %}" data-friend="{{ person.id }}"
+        data-name="{{ (person.nickname ~ ' ' ~ person.username)|lower }}" data-unread="{{ person.unread or 0 }}">
+  {{ user_avatar(person, url_for('avatar', uid=person.id)) }}
+  <span class="chat_who">
+    <b>{{ person.nickname }}</b>
+    <i class="{% if person.playing %}play{% elif person.online %}on{% endif %}">{{ person.status_text }}</i>
+  </span>
+  <em class="chat_badge"{% if not person.unread %} hidden{% endif %}>{{ person.unread if person.unread else '' }}</em>
+</button>
+{%- endmacro %}
+{% set playing_list = chat.friends|selectattr('playing')|list %}
+{% set online_list = chat.friends|rejectattr('playing')|selectattr('online')|list %}
+{% set offline_list = chat.friends|rejectattr('online')|list %}
+<div class="chat_app" id="chat_page" data-with="{{ with_id or '' }}" data-group="{{ with_group or '' }}">
+  <aside class="chat_friends">
+    <div class="chat_side_head">
+      <span class="chat_side_title">聊天</span>
+      <span class="chat_side_count">{{ chat.friends|length }} 位好友 · {{ chat.groups|length }} 个群</span>
+      <button type="button" class="chat_add_toggle" id="chat_group_create_btn" title="创建群聊">＋</button>
+      <a class="chat_add_toggle" href="{{ url_for('friends_page') }}" title="好友管理">👥</a>
+    </div>
+    <div class="chat_search_wrap">
+      <input id="chat_filter" class="chat_search" type="text" placeholder="搜索好友" autocomplete="off">
+    </div>
+    <div class="chat_groups" data-chat-list>
+      {% if chat.groups %}
+      <div class="chat_group">
+        <h4>群聊 <span>{{ chat.groups|length }}</span></h4>
+        {% for grp in chat.groups %}
+        <button type="button" class="chat_person chat_group_row{% if with_group == grp.id %} on{% endif %}"
+                data-group="{{ grp.id }}" data-name="{{ grp.name|lower }}">
+          <span class="chat_group_icon">#</span>
+          <span class="chat_who">
+            <b>{{ grp.name }}</b>
+            <i>{{ grp.member_count }} 位成员</i>
+          </span>
+        </button>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% if chat.friends %}
+      <div class="chat_group">
+        <h4>游戏中 <span>{{ playing_list|length }}</span></h4>
+        {% for person in playing_list %}{{ person_row(person) }}{% else %}<p class="chat_none">没有正在玩的好友</p>{% endfor %}
+      </div>
+      <div class="chat_group">
+        <h4>在线 <span>{{ online_list|length }}</span></h4>
+        {% for person in online_list %}{{ person_row(person) }}{% else %}<p class="chat_none">没有在线的好友</p>{% endfor %}
+      </div>
+      <div class="chat_group">
+        <h4>离线 <span>{{ offline_list|length }}</span></h4>
+        {% for person in offline_list %}{{ person_row(person) }}{% else %}<p class="chat_none">没有离线的好友</p>{% endfor %}
+      </div>
+      {% else %}
+      <p class="chat_none chat_empty_side">还没有好友。点右上角 「＋」 用账户名称添加。</p>
+      {% endif %}
+    </div>
+    <div class="chat_me">
+      {{ user_avatar(g.user, url_for('avatar', uid=g.user['id'])) }}
+      <span class="chat_who"><b>{{ g.user['nickname'] }}</b><i class="on">在线</i></span>
+    </div>
+  </aside>
+
+  <section class="chat_main">
+    <div class="chat_tabs" id="chat_tabs" hidden></div>
+    <div class="chat_thread" data-chat-thread>
+      {% if friend %}
+      <header>
+        {{ user_avatar(friend, url_for('avatar', uid=friend.id)) }}
+        <div class="chat_thread_who">
+          <b>{{ friend.nickname }}</b>
+          <i class="{% if friend_status.playing %}play{% elif friend_status.online %}on{% endif %}">{{ friend_status.status_text }}</i>
+        </div>
+        <a class="chat_profile_link" href="{{ url_for('profile', username=friend['username']) }}">查看个人资料</a>
+      </header>
+      <div class="chat_log" data-chat-log>
+        {% for msg in messages %}
+        <article class="{% if msg.mine %}mine{% endif %}">
+          <div class="chat_bubble"><p>{{ msg.body }}</p></div>
+          <time>{{ msg.at }}</time>
+        </article>
+        {% else %}
+        <p class="chat_none">还没有消息。打个招呼吧。</p>
+        {% endfor %}
+      </div>
+      <p class="chat_error" data-chat-send-error></p>
+      <form class="chat_compose" data-chat-send data-uid="{{ friend.id }}">
+        <textarea name="body" rows="1" maxlength="500" placeholder="输入消息…" autocomplete="off" required></textarea>
+        <button type="submit">发送</button>
+      </form>
+      {% elif group %}
+      <header>
+        <span class="chat_group_icon big">#</span>
+        <div class="chat_thread_who">
+          <b>{{ group['name'] }}</b>
+          <i>{{ group_members|length }} 位成员</i>
+        </div>
+        <form method="post" action="{{ url_for('chat_group_leave', gid=group['id']) }}" class="chat_group_leave">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button type="submit" class="chat_leave_btn" onclick="return confirm('{{ '解散该群聊？' if group['owner_id'] == g.user['id'] else '退出该群聊？' }}');">{{ '解散群聊' if group['owner_id'] == g.user['id'] else '退出群聊' }}</button>
+        </form>
+      </header>
+      <div class="chat_log" data-chat-log data-group-log>
+        {% for msg in messages %}
+        <article class="{% if msg.mine %}mine{% endif %}">
+          {% if not msg.mine %}<span class="chat_sender">{{ msg.sender }}</span>{% endif %}
+          <div class="chat_bubble"><p>{{ msg.body }}</p></div>
+          <time>{{ msg.at }}</time>
+        </article>
+        {% else %}
+        <p class="chat_none">还没有消息。说点什么吧。</p>
+        {% endfor %}
+      </div>
+      <p class="chat_error" data-chat-send-error></p>
+      <form class="chat_compose" data-chat-send data-group="{{ group['id'] }}">
+        <textarea name="body" rows="1" maxlength="500" placeholder="输入消息…" autocomplete="off" required></textarea>
+        <button type="submit">发送</button>
+      </form>
+      {% else %}
+      <div class="chat_blank">
+        <strong>选择一位好友或群聊开始聊天</strong>
+        <span>左侧好友列表按「游戏中 / 在线 / 离线」分组，并显示对方正在玩的游戏。点击顶部 「＋」 可以创建群聊。</span>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+
+  <div class="chat_modal" id="chat_group_modal" hidden>
+    <div class="chat_modal_card">
+      <h3>创建群聊</h3>
+      <form method="post" action="{{ url_for('chat_group_create') }}" id="chat_group_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <div class="field">
+          <label>群聊名称</label>
+          <input type="text" name="name" maxlength="40" required autocomplete="off">
+        </div>
+        <div class="field">
+          <label>选择成员（好友）</label>
+          <div class="chat_group_picks">
+            {% for person in chat.friends %}
+            <label class="chat_group_pick"><input type="checkbox" name="members" value="{{ person.id }}"> {{ person.nickname }}</label>
+            {% else %}
+            <p class="chat_none">还没有好友，先添加好友再创建群聊。</p>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="form_actions">
+          <button type="submit" class="btn_primary">创建</button>
+          <button type="button" class="btn_ghost" id="chat_group_cancel">取消</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

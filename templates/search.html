@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% from "macros.html" import price_block, cart_form, wish_btn with context %}
+{% block title %}搜索 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}search_page{% endblock %}
+{% block content %}
+<div class="page_header">
+  <h1>{% if term %}“{{ term }}”的搜索结果{% else %}全部游戏{% endif %}</h1>
+  {% if total %}<p>找到 {{ total }} 款游戏</p>{% endif %}
+</div>
+
+<div class="search_container">
+  <div class="search_sidebar">
+    <form method="get" id="search_form">
+      <fieldset>
+        <legend>筛选</legend>
+        <input type="text" name="term" value="{{ term }}" placeholder="游戏名称">
+
+        <label>排序</label>
+        <select name="sort" onchange="this.form.submit()">
+          {% for key, (label, order) in sorts.items() %}
+          <option value="{{ key }}" {% if sort==key %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+
+        <label>标签</label>
+        <select name="tags" onchange="this.form.submit()">
+          <option value="">全部</option>
+          {% for t in all_tags %}
+          <option value="{{ t }}" {% if t in tags %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+
+        <label>类型</label>
+        <select name="kind" onchange="this.form.submit()">
+          <option value="" {% if not kind %}selected{% endif %}>全部</option>
+          <option value="game" {% if kind=='game' %}selected{% endif %}>游戏</option>
+          <option value="software" {% if kind=='software' %}selected{% endif %}>软件</option>
+        </select>
+
+        <label><input type="checkbox" name="specials" value="1" {% if specials %}checked{% endif %} onchange="this.form.submit()">特惠</label>
+        <label><input type="checkbox" name="hide_owned" value="1" {% if hide_owned %}checked{% endif %} onchange="this.form.submit()">隐藏已拥有</label>
+
+        <button type="submit" class="btn_blue">应用</button>
+      </fieldset>
+    </form>
+  </div>
+
+  <div class="search_results">
+    {% if results %}
+    <div class="results_grid">
+      {% for g in results %}
+      <div class="search_result_item">
+        <a href="{{ url_for('game_page', gid=g.id) }}">
+          <img src="{{ url_for('game_art', gid=g.id, kind='header') }}" alt="{{ g.name }}">
+        </a>
+        <div class="result_info">
+          <h3><a href="{{ url_for('game_page', gid=g.id) }}">{{ g.name }}</a></h3>
+          <p class="result_desc">{{ g.short_desc }}</p>
+          <div class="result_meta">
+            <span class="review_{{ g.review_class }}">{{ g.review_text }}</span>
+            <span>{{ g.release_text }}</span>
+          </div>
+          <div class="result_tags">
+            {% for t in g.tags_list[:3] %}<span class="tag">{{ t }}</span>{% endfor %}
+          </div>
+          <div class="result_actions">
+            {{ price_block(g) }}
+            <div class="result_btns">
+              {{ cart_form(g, '添加至购物车', 'search') }}
+              {% if not g.coming_soon %}{{ wish_btn(g) }}{% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% if pages > 1 %}
+    <div class="pagination">
+      {% if page > 1 %}<a class="btn_small" href="{{ url_for('search', term=term, tags=tags, specials=1 if specials else None, hide_owned=1 if hide_owned else None, kind=kind or None, sort=sort, page=page-1) }}">‹ 上一页</a>{% endif %}
+      <span>第 {{ page }} / {{ pages }} 页</span>
+      {% if page < pages %}<a class="btn_small" href="{{ url_for('search', term=term, tags=tags, specials=1 if specials else None, hide_owned=1 if hide_owned else None, kind=kind or None, sort=sort, page=page+1) }}">下一页 ›</a>{% endif %}
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="empty_state">
+      <p>没有找到符合条件的游戏。</p>
+      <a href="{{ url_for('search') }}" class="btn_blue">清除筛选</a>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

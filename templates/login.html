@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}登录 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}login_register_page{% endblock %}
+{% block content %}
+<div class="login_container">
+  <h1>登录 YQZXHUB NEXT</h1>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="text" name="username" placeholder="账户名称" value="{{ username }}" required autofocus>
+    <input type="password" name="password" placeholder="密码" required>
+    <button type="submit" class="btn_blue">登录</button>
+  </form>
+  <p>还没有账户？<a href="{{ url_for('register') }}">注册</a></p>
+</div>
+{% endblock %}

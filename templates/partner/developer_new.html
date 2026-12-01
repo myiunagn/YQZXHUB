@@ -1,0 +1,47 @@
+{% extends "partner_base.html" %}
+{% block title %}{% if kind == 'team' %}创建团队{% else %}开发者注册{% endif %} - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="partner_content narrow">
+  <div class="panel">
+    <h1>{% if kind == 'team' %}创建团队{% else %}开发者注册{% endif %}</h1>
+    {% if kind == 'team' %}
+    <p class="hint">团队名称会显示为发行商。团队至少需要 <strong>2 名个人开发者</strong>：创建时至少邀请 1 名其他已通过审核的个人开发者，对方接受后团队才可用于发行。一个账号可以创建多个团队。</p>
+    {% else %}
+    <p class="hint">个人开发者使用你的公开名称发行作品。每个账号只能有一个个人身份；注册需要填写 YQZXOJ ID 并等待管理员审核。</p>
+    {% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <div class="field">
+        <label>{% if kind == 'team' %}团队名称{% else %}开发者名称{% endif %}</label>
+        <input type="text" name="name" value="{{ name }}" maxlength="40" required autofocus>
+      </div>
+      {% if kind == 'individual' %}
+      <div class="field">
+        <label>YQZXOJ ID（绑定到该开发者）</label>
+        <input type="text" name="oj_id" value="{{ oj_id }}" maxlength="40" placeholder="在 YQZXOJ 的账号 ID" required>
+        <p class="hint">审核通过后此 ID 将与你的开发者身份绑定，无法修改。</p>
+      </div>
+      {% else %}
+      <div class="field">
+        <label>邀请成员（已通过审核的个人开发者，至少 1 名）</label>
+        {% if members %}
+        <div class="check_row invite_row">
+          {% for m in members %}
+          <label class="invite_item"><input type="checkbox" name="members" value="{{ m.id }}"> {{ m.nickname }}（{{ m.username }}）</label>
+          {% endfor %}
+        </div>
+        <p class="hint">勾选要邀请的成员；对方在「开发者门户 → 仪表盘」接受后团队即成立。</p>
+        {% else %}
+        <p class="hint">暂无可邀请的个人开发者（需要其他账号先通过个人开发者审核）。</p>
+        {% endif %}
+      </div>
+      {% endif %}
+      <div class="form_actions">
+        <button type="submit" class="btn_primary">{% if kind == 'team' %}创建团队并发出邀请{% else %}提交注册申请{% endif %}</button>
+        <a class="btn_ghost" href="{{ url_for('partner_dashboard') }}">取消</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

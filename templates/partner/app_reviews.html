@@ -1,0 +1,47 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 评测与反馈 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <h2>评测与玩家反馈</h2>
+      <p class="hint">查看玩家对本作品的评测，并以开发者身份公开回复。回复会显示在商店的评测旁。</p>
+      {% if reviews %}
+        {% for r in reviews %}
+        <div class="review_item">
+          <div class="review_head">
+            <span class="review_flag {{ 'pos' if r.recommended else 'neg' }}">{{ '推荐' if r.recommended else '不推荐' }}</span>
+            <strong>{{ r.nickname }}</strong>
+            <span class="review_meta">{{ (r.playtime_min or 0) }} 分钟 · {{ r.created_at[:16] }}</span>
+          </div>
+          <div class="review_body">{{ r.body }}</div>
+          {% if r.developer_reply %}
+          <div class="reply_box">
+            <span class="rlabel">开发者回复 · {{ r.replied_at[:16] }}</span>
+            {{ r.developer_reply }}
+          </div>
+          <form method="post" class="reply_form">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="rid" value="{{ r.id }}">
+            <input type="hidden" name="action" value="delete_reply">
+            <button type="submit" class="btn_mini ghost">删除回复</button>
+          </form>
+          {% else %}
+          <form method="post" class="reply_form">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="rid" value="{{ r.id }}">
+            <input type="hidden" name="action" value="reply">
+            <input type="text" name="reply" maxlength="1000" placeholder="以开发者身份回复这条评测…" required>
+            <button type="submit" class="btn_mini">回复</button>
+          </form>
+          {% endif %}
+        </div>
+        {% endfor %}
+      {% else %}
+        <p class="hint">还没有玩家评测。</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

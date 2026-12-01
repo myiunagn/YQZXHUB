@@ -1,0 +1,74 @@
+{% extends "admin_base.html" %}
+{% block title %}上架审核 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_page_head">
+  <h1>上架审核</h1>
+  <p>开发者提交的应用需要审核通过后才会出现在商店中。{{ games|length }} 个应用等待处理。</p>
+</div>
+
+{% if games %}
+<div class="review_queue">
+  {% for g in games %}
+  <article class="review_card">
+    <img class="review_cover" src="{{ url_for('game_art', gid=g.id, kind='capsule') }}" alt="">
+    <div class="review_info">
+      <div class="review_title_row">
+        <h2>{{ g.name }}</h2>
+        <span class="pill st_pending">审核中</span>
+      </div>
+      <p class="review_meta">
+        开发商 {{ g.developer }} · 拥有者 {{ g.owner_nick or g.owner_name or '—' }}
+        {% if g.dev_kind %}· 发行身份 {{ '团队' if g.dev_kind == 'team' else '个人开发者' }}（{{ g.dev_name or '—' }}{% if g.dev_oj_id %} · YQZXOJ {{ g.dev_oj_id }}{% endif %}）{% endif %}
+        · {{ g.kind_label }} · AppID {{ g.id }}
+        · 文件包 {{ g.pkg_count }} 个
+        · 提交于 {{ (g.status_updated_at or g.created_at)[:16] }}
+      </p>
+      <p class="review_desc">{{ g.short_desc or '（未填写简短介绍）' }}</p>
+      {% if g.missing %}<p class="hint error">材料缺口：{{ g.missing|join('、') }}</p>{% else %}<p class="hint">上架材料齐备。</p>{% endif %}
+      <p class="hint">发行状态：{{ '即将推出' if g.coming_soon else '已发行' }} · 发行日期 {{ g.release_date }}</p>
+      <div class="review_actions">
+        <a class="btn_sm" href="{{ url_for('game_page', gid=g.id) }}" target="_blank">预览商店页</a>
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='approve') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button type="submit" class="btn_sm">通过并上架</button>
+        </form>
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='reject') }}" class="review_reject">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <input type="text" name="reason" maxlength="300" placeholder="拒绝原因（会反馈给开发者）">
+          <button type="submit" class="btn_sm danger">拒绝</button>
+        </form>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel"><p class="hint">当前没有等待审核的应用。</p></div>
+{% endif %}
+
+{% if rejected %}
+<div class="panel">
+  <h2>最近被拒绝</h2>
+  <table class="data_table">
+    <thead><tr><th>#</th><th>应用</th><th>开发者</th><th>拒绝原因</th><th>时间</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for g in rejected %}
+    <tr>
+      <td>{{ g.id }}</td>
+      <td>{{ g.name }}</td>
+      <td>{{ g.owner_nick or '—' }}</td>
+      <td class="review_body">{{ g.review_note or '—' }}</td>
+      <td>{{ (g.status_updated_at or g.created_at)[:16] }}</td>
+      <td class="user_actions">
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='approve') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="btn_sm">通过并上架</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

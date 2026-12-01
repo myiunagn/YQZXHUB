@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block title %}社区 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}community_page{% endblock %}
+{% block content %}
+<div class="community_layout">
+  <aside class="community_nav">
+    <h1>{% if game %}{{ game.name }}{% else %}社区{% endif %}</h1>
+    <a class="{% if section=='discuss' %}active{% endif %}" href="{{ url_for('community', section='discuss', gid=game.id if game else None) }}">讨论</a>
+    <a class="{% if section=='guides' %}active{% endif %}" href="{{ url_for('community', section='guides', gid=game.id if game else None) }}">指南</a>
+    <a class="{% if section=='workshop' %}active{% endif %}" href="{{ url_for('community', section='workshop', gid=game.id if game else None) }}">工坊</a>
+    <h2>游戏中心</h2>
+    {% for h in hubs %}
+    <a href="{{ url_for('community', gid=h.id) }}">{{ h.name }} <span>{{ h.topics }}</span></a>
+    {% endfor %}
+  </aside>
+
+  <div class="community_main">
+    {% if section == 'discuss' %}
+    <div class="page_header"><h1>讨论</h1><p>按游戏或全站话题留言。</p></div>
+    {% if g.user %}
+    <form class="community_form" method="post" action="{{ url_for('topic_new') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      {% if game %}<input type="hidden" name="gid" value="{{ game.id }}">{% endif %}
+      <input type="text" name="title" placeholder="话题标题" required>
+      <textarea name="body" rows="4" placeholder="写下你想讨论的内容" required></textarea>
+      {% if not game %}
+      <select name="gid">
+        <option value="">全站话题</option>
+        {% for gm in games %}<option value="{{ gm.id }}">{{ gm.name }}</option>{% endfor %}
+      </select>
+      {% endif %}
+      <button class="btn_blue" type="submit">发布话题</button>
+    </form>
+    {% else %}
+    <p class="hint"><a href="{{ url_for('login', next=request.full_path) }}">登录</a>后可以发帖。</p>
+    {% endif %}
+    <div class="topic_list">
+      {% for t in topics %}
+      <a class="topic_row" href="{{ url_for('topic_page', tid=t.id) }}">
+        <div>
+          <div class="topic_title">{{ t.title }}</div>
+          <div class="topic_meta">{{ t.nickname }} · {{ t.gname or '全站' }} · {{ t.created_at[:16] }}</div>
+        </div>
+        <span>{{ t.replies }} 回复</span>
+      </a>
+      {% else %}<p>还没有话题。</p>{% endfor %}
+    </div>
+
+    {% elif section == 'guides' %}
+    <div class="page_header"><h1>指南</h1><p>攻略按游戏归档。</p></div>
+    {% if g.user %}
+    <form class="community_form" method="post" action="{{ url_for('guide_new') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="text" name="title" placeholder="指南标题" required>
+      <select name="gid" required>
+        {% for gm in games %}<option value="{{ gm.id }}" {% if game and game.id==gm.id %}selected{% endif %}>{{ gm.name }}</option>{% endfor %}
+      </select>
+      <textarea name="body" rows="6" placeholder="路线、技巧或注意事项" required></textarea>
+      <button class="btn_blue" type="submit">发布指南</button>
+    </form>
+    {% endif %}
+    <div class="topic_list">
+      {% for d in guides %}
+      <a class="topic_row" href="{{ url_for('guide_page', did=d.id) }}">
+        <div>
+          <div class="topic_title">{{ d.title }}</div>
+          <div class="topic_meta">{{ d.gname }} · {{ d.nickname }} · {{ d.created_at[:16] }}</div>
+        </div>
+      </a>
+      {% else %}<p>还没有指南。</p>{% endfor %}
+    </div>
+
+    {% else %}
+    <div class="page_header"><h1>工坊</h1><p>发布社区制作的内容条目。这里登记作品信息，不托管大型模组文件。</p></div>
+    {% if g.user %}
+    <form class="community_form" method="post" action="{{ url_for('workshop_new') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="text" name="title" placeholder="物品名称" required>
+      <select name="gid" required>
+        {% for gm in games %}<option value="{{ gm.id }}" {% if game and game.id==gm.id %}selected{% endif %}>{{ gm.name }}</option>{% endfor %}
+      </select>
+      <textarea name="summary" rows="3" placeholder="这个物品改变了什么" required></textarea>
+      <button class="btn_blue" type="submit">发布到工坊</button>
+    </form>
+    {% endif %}
+    <div class="workshop_grid">
+      {% for w in workshop %}
+      <article class="workshop_card" style="border-top:3px solid hsl({{ w.hue }},70%,50%)">
+        <h3>{{ w.title }}</h3>
+        <p>{{ w.summary }}</p>
+        <div class="topic_meta">{{ w.gname }} · {{ w.nickname }}</div>
+      </article>
+      {% else %}<p>工坊还是空的。</p>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+
+  <aside class="community_side">
+    <h2>最新评测</h2>
+    {% for r in reviews %}
+    <a class="side_review" href="{{ url_for('game_page', gid=r.gid) }}#reviews">
+      <strong>{{ r.name }}</strong>
+      <span>{{ r.nickname }}：{{ r.body[:42] }}</span>
+    </a>
+    {% else %}<p>还没有评测。</p>{% endfor %}
+  </aside>
+</div>
+{% endblock %}

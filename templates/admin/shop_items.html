@@ -1,0 +1,91 @@
+{% extends "admin_base.html" %}
+{% block title %}点数商店 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_page_head">
+  <h1>点数商店</h1>
+  <p>审核开发者提交的装饰物品，也可以直接添加。物品按游戏 / 系列分类展示。{{ pending_count }} 个物品等待审核。</p>
+</div>
+
+<div class="admin_toolbar" style="margin-bottom:14px;">
+  <a class="btn_sm {% if not status_filter %}active{% endif %}" href="{{ url_for('admin_shop_items') }}">全部</a>
+  <a class="btn_sm {% if status_filter == 'pending' %}active{% endif %}" href="{{ url_for('admin_shop_items', status='pending') }}">待审核 ({{ pending_count }})</a>
+  <a class="btn_sm {% if status_filter == 'approved' %}active{% endif %}" href="{{ url_for('admin_shop_items', status='approved') }}">已上架</a>
+  <a class="btn_sm {% if status_filter == 'rejected' %}active{% endif %}" href="{{ url_for('admin_shop_items', status='rejected') }}">未通过</a>
+</div>
+
+{% set pending_items = items|selectattr('status','equalto','pending')|list %}
+{% if pending_items %}
+<div class="review_queue">
+  {% for it in pending_items %}
+  <article class="review_card">
+    <img class="review_cover" src="{{ it.url }}" alt="" style="object-fit:contain;background:#161616;">
+    <div class="review_info">
+      <div class="review_title_row">
+        <h2>{{ it.name }}</h2>
+        <span class="pill st_pending">审核中</span>
+      </div>
+      <p class="review_meta">
+        提交者 {{ it.submitter_name }} · 分类 {{ it.category or '通用' }} · 类型 {{ it.kind_label }}
+        · {{ '免费' if it.price <= 0 else (it.price|string + ' 点') }} · 提交于 {{ it.created_at[:16] }}
+      </p>
+      <p class="review_desc">{{ it.description or '（无描述）' }}</p>
+      <div class="review_actions">
+        <form method="post" action="{{ url_for('admin_shop_item_action', iid=it.id, action='approve') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button type="submit" class="btn_sm">通过并上架</button>
+        </form>
+        <form method="post" action="{{ url_for('admin_shop_item_action', iid=it.id, action='reject') }}" class="review_reject">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <input type="text" name="review_note" maxlength="200" placeholder="拒绝原因（反馈给开发者）">
+          <button type="submit" class="btn_sm danger">拒绝</button>
+        </form>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel"><p class="hint">当前没有待审核的物品。</p></div>
+{% endif %}
+
+<div class="panel" style="margin-top:16px;">
+  <h2>直接添加物品</h2>
+  <form method="post" enctype="multipart/form-data" class="admin_form_grid">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <label>名称<input type="text" name="name" maxlength="80" required></label>
+    <label>游戏/系列分类<input type="text" name="category" maxlength="60" list="admin_shop_cat" placeholder="留空为通用"></label>
+    <label>类型<select name="kind">{% for key in kind_options %}<option value="{{ key }}">{{ {'background':'全站背景','avatar':'头像','profile_bg':'个人主页背景','emoticon':'表情','frame':'头像框'}.get(key, key) }}</option>{% endfor %}</select></label>
+    <label>点数<input type="number" name="price" min="0" value="0"></label>
+    <label class="wide">图片（PNG/JPG/WEBP/GIF，≤4MB）<input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" required></label>
+    <label class="wide">描述<textarea name="description" rows="2" maxlength="500"></textarea></label>
+    <div class="form_actions"><button type="submit" class="btn_sm">直接上架</button></div>
+  </form>
+  <datalist id="admin_shop_cat">{% for c in categories %}<option value="{{ c }}">{% endfor %}</datalist>
+</div>
+
+<div class="panel" style="margin-top:16px;">
+  <h2>全部物品</h2>
+  <table class="data_table">
+    <thead><tr><th>图片</th><th>名称</th><th>分类</th><th>类型</th><th>点数</th><th>提交者</th><th>状态</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for it in items %}
+    <tr>
+      <td><img class="shop_item_thumb" src="{{ it.url }}" alt=""></td>
+      <td>{{ it.name }}</td>
+      <td>{{ it.category or '通用' }}</td>
+      <td>{{ it.kind_label }}</td>
+      <td>{{ '免费' if it.price <= 0 else (it.price|string + ' 点') }}</td>
+      <td>{{ it.submitter_name }}</td>
+      <td><span class="pill st_{{ it.status }}">{{ {'pending':'审核中','approved':'已上架','rejected':'未通过'}.get(it.status, it.status) }}</span></td>
+      <td class="actions">
+        {% if it.status != 'approved' %}
+        <form method="post" action="{{ url_for('admin_shop_item_action', iid=it.id, action='approve') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button type="submit" class="btn_sm">通过</button></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('admin_shop_item_action', iid=it.id, action='delete') }}" onsubmit="return confirm('删除「{{ it.name }}」？');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button type="submit" class="btn_sm danger">删除</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

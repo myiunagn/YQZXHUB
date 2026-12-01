@@ -1,0 +1,40 @@
+{% extends "partner_base.html" %}
+{% block title %}创建新产品 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="partner_content narrow">
+  <div class="panel">
+    <h1>创建新的 YQZXHUB NEXT 产品</h1>
+    <p class="hint">为你的新游戏或应用创建一个 AppID。创建后可在「商店页面」中完善详情。</p>
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <div class="field">
+        <label>上传类型</label>
+        <div class="check_row">
+          <label><input type="radio" name="product_type" value="game" {% if product_type != 'software' %}checked{% endif %}> 游戏</label>
+          <label><input type="radio" name="product_type" value="software" {% if product_type == 'software' %}checked{% endif %}> 软件</label>
+        </div>
+      </div>
+      <div class="field">
+        <label>以谁的名义发行</label>
+        {% if developers %}
+        <select name="developer_id" required>
+          {% for d in developers %}
+          <option value="{{ d.id }}" {% if developer_id == d.id %}selected{% endif %}>{{ '个人' if d.kind == 'individual' else '团队' }} · {{ d.name }}</option>
+          {% endfor %}
+        </select>
+        {% else %}
+        <p class="hint">还没有开发者身份。<a href="{{ url_for('partner_new_developer', kind='individual') }}">创建个人开发者</a>或<a href="{{ url_for('partner_new_developer', kind='team') }}">创建团队</a>。</p>
+        {% endif %}
+      </div>
+      <div class="field">
+        <label>产品名称</label>
+        <input type="text" name="name" value="{{ name }}" placeholder="例如：我的新游戏" required autofocus>
+      </div>
+      <div class="form_actions">
+        <button type="submit" class="btn_primary">创建应用</button>
+        <a class="btn_ghost" href="{{ url_for('partner_dashboard') }}">取消</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

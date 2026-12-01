@@ -1,0 +1,63 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 概览 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <h1>{{ game.name }}</h1>
+      <div class="overview_grid">
+        <div class="overview_item"><span class="k">AppID</span><span class="v">{{ game.id }}</span></div>
+        <div class="overview_item"><span class="k">上架状态</span><span class="v"><span class="st_pill st_{{ game.status }}">{{ {'draft': '草稿', 'pending': '审核中', 'approved': '已上架', 'rejected': '未通过', 'offline': '已下架'}.get(game.status, game.status or '已上架') }}</span></span></div>
+        <div class="overview_item"><span class="k">发行</span><span class="v">{{ '即将推出' if game.coming_soon else '已发行' }}</span></div>
+        <div class="overview_item"><span class="k">发行日期</span><span class="v">{{ game.release_date }}</span></div>
+        <div class="overview_item"><span class="k">类型</span><span class="v">{{ game.kind_label }}</span></div>
+        <div class="overview_item"><span class="k">拥有者</span><span class="v">{{ g.user['nickname'] }}</span></div>
+      </div>
+    </div>
+
+    {% if game.status in ('draft', 'rejected', 'offline') %}
+    <div class="panel">
+      <h2>上架审核</h2>
+      {% if game.status == 'rejected' %}
+      <p class="hint error">未通过原因：{{ game.review_note or '未填写' }}</p>
+      {% endif %}
+      {% if game.status == 'offline' %}
+      <p class="hint">应用当前已被下架。修改后可重新提交审核。</p>
+      {% else %}
+      <p class="hint">完善商店页面、上传全部图片与文件包后提交审核；管理员通过后才会在商店上架。</p>
+      {% endif %}
+      <form method="post" action="{{ url_for('partner_app_submit_review', gid=game.id) }}" class="inline_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button type="submit" class="btn_primary">提交审核</button>
+      </form>
+    </div>
+    {% elif game.status == 'pending' %}
+    <div class="panel">
+      <h2>上架审核</h2>
+      <p class="hint">已提交审核，请等待管理员处理。审核通过后会自动在商店上架。</p>
+    </div>
+    {% endif %}
+
+    <div class="panel">
+      <h2>快速开始</h2>
+      <p class="hint">完善商店页面、上传文件包，并提交审核后，即可在商店中发行您的游戏。</p>
+      <div class="quick_actions">
+        <a class="btn_primary" href="{{ url_for('partner_app_store', gid=game.id) }}">编辑商店页面</a>
+        <a class="btn_primary" href="{{ url_for('partner_app_builds', gid=game.id) }}">上传构建</a>
+        <a class="btn_primary" href="{{ url_for('partner_app_promotion', gid=game.id) }}">创建推广</a>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>最近构建</h2>
+      {% if builds %}
+      <table class="data_table"><thead><tr><th>版本</th><th>分支</th><th>时间</th></tr></thead><tbody>
+        {% for b in builds %}<tr><td>{{ b.version }}</td><td>{{ b.branch }}</td><td>{{ b.created_at[:16] }}</td></tr>{% endfor %}
+      </tbody></table>
+      {% else %}<p class="hint">尚未上传任何构建。</p>{% endif %}
+    </div>
+
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,75 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 推广 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <h2>新建推广</h2>
+      <p class="hint">活动会在日期内出现在商店首页的「正在推广」。</p>
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="create">
+        <div class="field">
+          <label>活动名称</label>
+          <input type="text" name="title" required placeholder="例如 周末点数特惠">
+        </div>
+        <div class="field">
+          <label>宣传文案</label>
+          <textarea name="blurb" rows="3" placeholder="玩家在首页会看到的一句话"></textarea>
+        </div>
+        <div class="field">
+          <label>展示位置</label>
+          <select name="placement">
+            <option value="homepage">首页推广条</option>
+            <option value="specials">特惠区</option>
+            <option value="category">分类推荐</option>
+          </select>
+        </div>
+        <p class="hint">作品保持免费。这里只安排首页展示，不改变获取方式。</p>
+        <div class="field">
+          <label>开始日期</label>
+          <input type="date" name="starts_on" required placeholder="YYYY-MM-DD（如 2026-12-01）">
+        </div>
+        <div class="field">
+          <label>结束日期</label>
+          <input type="date" name="ends_on" required placeholder="YYYY-MM-DD（如 2026-12-31）">
+        </div>
+        <div class="form_actions">
+          <button type="submit" class="btn_primary">保存推广</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>推广记录</h2>
+      {% if promos %}
+      <table class="data_table">
+        <thead><tr><th>名称</th><th>位置</th><th>折扣</th><th>日期</th><th>状态</th><th></th></tr></thead>
+        <tbody>
+        {% for p in promos %}
+        <tr>
+          <td>{{ p.title }}<div class="hint">{{ p.blurb }}</div></td>
+          <td>{{ {'homepage':'首页','specials':'特惠','category':'分类'}[p.placement] }}</td>
+          <td>{% if p.discount %}-{{ p.discount }}%{% else %}无{% endif %}</td>
+          <td>{{ p.starts_on }} → {{ p.ends_on }}</td>
+          <td>{{ {'live':'进行中','scheduled':'未开始','ended':'已结束'}[p.status] }}</td>
+          <td>
+            {% if p.status != 'ended' %}
+            <form method="post">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="action" value="end">
+              <input type="hidden" name="pid" value="{{ p.id }}">
+              <button type="submit">结束</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="hint">还没有推广。</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

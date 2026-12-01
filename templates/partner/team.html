@@ -1,0 +1,128 @@
+{% extends "partner_base.html" %}
+{% block title %}团队管理 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="partner_content">
+  <div class="dashboard_head">
+    <div>
+      <h1>团队管理</h1>
+      <p>开发者身份需管理员认证；团队由已通过认证的个人开发者组建。</p>
+    </div>
+    <div class="head_actions">
+      {% if not individual %}
+      <a class="btn_primary" href="{{ url_for('partner_new_developer', kind='individual') }}">开发者注册（个人）</a>
+      {% endif %}
+      <a class="btn_ghost" href="{{ url_for('partner_new_developer', kind='team') }}">+ 新建团队</a>
+    </div>
+  </div>
+
+  {% if individual %}
+  <div class="panel cert_status_panel">
+    <div class="cert_status_row">
+      <span class="status_pill">个人开发者</span>
+      <strong>{{ individual.name }}</strong>
+      {% if individual.oj_id %}<span class="hint mono">YQZXOJ: {{ individual.oj_id }}</span>{% endif %}
+      <span class="st_pill st_{{ individual.status }}">{{ status_labels.get(individual.status, individual.status) }}</span>
+    </div>
+    {% if individual.status == 'approved' %}
+    <p class="hint">你的个人开发者身份已通过管理员认证，可用于创建应用或被邀请加入团队。</p>
+    {% elif individual.status == 'pending' %}
+    <p class="hint">注册申请已提交，等待管理员审核。审核通过后即可创建应用。</p>
+    {% else %}
+    <p class="hint error">{% if individual.review_note %}{{ individual.review_note }}{% else %}注册未通过，请重新提交申请。{% endif %}</p>
+    {% endif %}
+  </div>
+  {% else %}
+  <div class="panel cert_status_panel">
+    <div class="cert_status_row"><span class="status_pill">开发者认证</span><strong>尚未注册</strong></div>
+    <p class="hint">开发者注册需要管理员认证：先注册个人开发者并填写 YQZXOJ ID，审核通过后才能创建应用或组建团队。</p>
+    <div class="form_actions"><a class="btn_primary" href="{{ url_for('partner_new_developer', kind='individual') }}">立即注册</a></div>
+  </div>
+  {% endif %}
+
+  {% if invites %}
+  <div class="panel invite_panel">
+    <h2>收到的团队邀请</h2>
+    <p class="hint">接受后即成为团队成员；团队在成员全部接受且不少于 2 人后生效。</p>
+    {% for inv in invites %}
+    <div class="invite_row">
+      <span>「{{ inv.team_name }}」邀请你加入团队</span>
+      <span class="hint">发起人：{{ inv.owner_nick }}</span>
+      <form method="post" action="{{ url_for('partner_team_invite_action', did=inv.developer_id, mid=inv.id, action='accept') }}" class="inline_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}"><button type="submit" class="btn_primary">接受</button>
+      </form>
+      <form method="post" action="{{ url_for('partner_team_invite_action', did=inv.developer_id, mid=inv.id, action='reject') }}" class="inline_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}"><button type="submit" class="btn_ghost">拒绝</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="team_section_head">
+    <h2>我的团队</h2>
+    <span class="hint">团队名称作为发行商显示在商店</span>
+  </div>
+
+  {% if teams %}
+  <div class="team_grid">
+    {% for t in teams %}
+    {% set d = t.dev %}
+    <div class="panel team_card">
+      <div class="team_card_head">
+        <div>
+          <div class="team_card_name">{{ d.name }}</div>
+          <div class="hint mono">团队 ID {{ d.id }}</div>
+        </div>
+        <span class="st_pill st_{{ d.status }}">{{ status_labels.get(d.status, d.status) }}</span>
+      </div>
+
+      <div class="team_members">
+        <div class="team_members_label">成员（{{ t.accepted_count }} 人已接受）</div>
+        {% for m in t.members %}
+        <div class="member_row">
+          <span class="member_avatar">{{ m.nickname[:1] }}</span>
+          <span class="member_name">{{ m.nickname }} <span class="hint mono">@{{ m.username }}</span></span>
+          {% if m.role == 'owner' %}<span class="status_pill">发起人</span>{% endif %}
+          <span class="st_pill st_{{ 'approved' if m.status == 'accepted' else 'pending' }}">{{ '已加入' if m.status == 'accepted' else '待接受' }}</span>
+        </div>
+        {% endfor %}
+      </div>
+
+      {% if d.owner_id == g.user['id'] %}
+      <form method="post" action="{{ url_for('partner_team_invite_member', did=d.id) }}" class="team_invite_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <label>邀请已认证的个人开发者</label>
+        <div class="reply_form">
+          <select name="member" required>
+            <option value="">选择已通过认证的个人开发者…</option>
+            {% for c in candidates %}
+            <option value="{{ c.owner_id }}">{{ c.nickname }}（@{{ c.username }}）</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="btn_mini">发出邀请</button>
+        </div>
+        {% if not candidates %}<p class="hint">暂无可邀请的已认证个人开发者。</p>{% endif %}
+      </form>
+      {% else %}
+      <p class="hint">由 {{ d.owner_id }} 发起的团队，你作为成员加入。</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="panel empty_panel">
+    <p>你还没有团队。团队至少需要 2 名已通过认证的个人开发者。</p>
+    <a class="btn_primary" href="{{ url_for('partner_new_developer', kind='team') }}">创建团队</a>
+  </div>
+  {% endif %}
+
+  <div class="panel team_rule_panel">
+    <h2>组建规则</h2>
+    <div class="rule_grid">
+      <div class="rule_item"><span class="rule_no">1</span><div><strong>开发者认证</strong><p class="hint">每个账号先注册个人开发者，填写 YQZXOJ ID，由管理员审核通过。</p></div></div>
+      <div class="rule_item"><span class="rule_no">2</span><div><strong>邀请认证成员</strong><p class="hint">创建团队时至少邀请 1 名其他已通过认证的个人开发者，对方接受后团队生效。</p></div></div>
+      <div class="rule_item"><span class="rule_no">3</span><div><strong>团队发行</strong><p class="hint">团队名称作为发行商显示；成员全部接受且不少于 2 人后即可用于发行应用。</p></div></div>
+    </div>
+  </div>
+</div>
+{% endblock %}

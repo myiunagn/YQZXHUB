@@ -1,0 +1,535 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 商店页面 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+
+{# 图片上传卡片：左侧当前/已上传，右侧示例；选择文件即自动上传并显示进度条 #}
+{% macro upload_card(gid, csrf, label, need, spec, preview, example, kind, btn, filename, mid, aspect, accept='image/png,image/jpeg,image/webp,image/gif') %}
+<div class="up_card">
+  <div class="up_card_head">
+    <div class="up_card_title">{{ label }}{% if need %}<span class="need">必要</span>{% endif %}</div>
+    <div class="up_card_spec">{{ spec }}</div>
+  </div>
+  <div class="up_pair">
+    <figure class="up_figure">
+      <div class="up_frame {{ aspect }}"><img src="{{ preview }}" alt="{{ label }}当前图片"></div>
+      <figcaption>当前图片{% if filename %}<span class="up_file">{{ filename }}</span>{% endif %}</figcaption>
+    </figure>
+    <figure class="up_figure up_example">
+      <div class="up_frame {{ aspect }}"><img src="{{ example }}" alt="{{ label }}示例"></div>
+      <figcaption>示例<span class="up_hint">按此比例与布局制作</span></figcaption>
+    </figure>
+  </div>
+  <div class="up_actions">
+    <form class="js-upload" data-kind="{{ kind }}" data-gid="{{ gid }}"
+          method="post" action="{{ url_for('partner_app_media_upload_json', gid=gid) }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <input type="hidden" name="kind" value="{{ kind }}">
+      <label class="btn_primary up_pick"><span>{{ btn }}</span>
+        <input type="file" name="file" class="up_file_pick" accept="{{ accept }}">
+      </label>
+      <div class="up_progress" hidden><i></i><span>0%</span></div>
+      <span class="up_upload_msg"></span>
+    </form>
+    {% if mid %}
+    <form method="post" action="{{ url_for('partner_app_media_delete', gid=gid, mid=mid) }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button type="submit" class="btn_ghost">移除</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endmacro %}
+
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div id="autosave_status" class="autosave_status" hidden><span class="dot"></span><span class="txt">已保存</span></div>
+
+    <div class="store_section_nav">
+      <a href="#sec_status">上架状态</a>
+      <a href="#sec_logo">图标与 Logo</a>
+      <a href="#sec_media">宣传素材</a>
+      <a href="#sec_display">商店展示</a>
+      <a href="#sec_tags">标签与分类</a>
+      <a href="#sec_release">发行设置</a>
+      <a href="#sec_req">系统需求</a>
+    </div>
+
+    <div class="panel" id="sec_status">
+      <h2>上架状态
+        <span class="st_pill st_{{ game.status }}">{{ {'draft': '草稿', 'pending': '审核中', 'approved': '已上架', 'rejected': '未通过', 'offline': '已下架'}.get(game.status, game.status or '已上架') }}</span>
+      </h2>
+      {% if game.status == 'rejected' %}
+      <p class="hint error">未通过原因：{{ game.review_note or '未填写' }}</p>
+      {% endif %}
+      {% if game.status == 'approved' %}
+      <p class="hint">应用已上架，玩家可以在商店中看到。修改商店信息会直接生效。</p>
+      {% elif game.status == 'pending' %}
+      <p class="hint">已提交审核，请等待管理员处理；通过后自动在商店上架。</p>
+      {% elif game.status == 'offline' %}
+      <p class="hint">应用当前已被管理员下架。修改后可重新提交审核。</p>
+      {% else %}
+      <p class="hint">完善商店信息、上传全部图片与文件包后提交审核；管理员通过后才会在商店上架。</p>
+      {% endif %}
+      {% if game.status in ('draft', 'rejected', 'offline') %}
+      <form method="post" action="{{ url_for('partner_app_submit_review', gid=game.id) }}" class="inline_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button type="submit" class="btn_primary">提交审核</button>
+      </form>
+      {% if submit_missing %}
+      <p class="hint error">提交审核前还缺：{{ submit_missing|join('、') }}</p>
+      {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="panel" id="sec_logo">
+      <h2>应用图标与游戏 Logo</h2>
+      <p class="hint">左侧为当前图片，右侧为示例。请按示例的比例与留白制作图标和 Logo；未上传时显示固定占位图。</p>
+
+      <div class="up_grid">
+        {{ upload_card(game.id, csrf_token, '应用图标', true, '正方形 · 建议 256×256 · PNG/JPG/WEBP/GIF · ≤8MB',
+                       url_for('game_icon', gid=game.id),
+                       url_for('static', filename='images/examples/icon.svg'),
+                       'icon', '上传图标', (media.icon.filename if media.icon else ''), (media.icon.id if media.icon else 0), 'up_square') }}
+        {{ upload_card(game.id, csrf_token, 'Logo 图片', false, '透明底 PNG 更佳 · 建议宽幅 · ≤8MB',
+                       (url_for('serve_media', gid=game.id, stored=media.logo.stored_name) if media.logo else url_for('game_art', gid=game.id, kind='header')),
+                       url_for('static', filename='images/examples/logo.svg'),
+                       'logo', '上传 Logo', (media.logo.filename if media.logo else ''), (media.logo.id if media.logo else 0), 'up_wide') }}
+      </div>
+
+      <h3 class="media_sub">Logo 预览与位置</h3>
+      <p class="hint">调整下方滑块可实时预览 Logo 在商店头图上的文字、大小和位置。</p>
+      <div class="logo_editor">
+        <div class="logo_preview" id="logo_preview" style="background-image:url('{{ url_for('game_art', gid=game.id, kind='header') }}')">
+          {% if media.logo %}
+          <img id="logo_preview_img" src="{{ url_for('serve_media', gid=game.id, stored=media.logo.stored_name) }}" alt=""
+               style="width:{{ game.logo_size }}%;left:{{ game.logo_x }}%;top:{{ game.logo_y }}%;">
+          {% endif %}
+          <div id="logo_preview_text" class="logo_text" style="left:{{ game.logo_x }}%;top:{{ game.logo_y }}%;font-size:{{ (game.logo_size * 1.2)|round|int }}px;">{{ game.logo_text or game.name }}</div>
+        </div>
+      </div>
+
+      <form method="post" action="{{ url_for('partner_app_logo', gid=game.id) }}" class="logo_form js-autosave" id="logo_form" data-scope="logo" data-gid="{{ game.id }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <div class="logo_form_row">
+          <label><input type="radio" name="logo_mode" value="text"{% if game.logo_mode != 'image' %} checked{% endif %}> 文字 Logo</label>
+          <label><input type="radio" name="logo_mode" value="image"{% if game.logo_mode == 'image' %} checked{% endif %}{% if not media.logo %} disabled{% endif %}> 图片 Logo{% if not media.logo %}（需先上传）{% endif %}</label>
+        </div>
+        <label>Logo 文字
+          <input type="text" name="logo_text" maxlength="60" value="{{ game.logo_text or '' }}" placeholder="留空则使用应用名称">
+        </label>
+        <div class="logo_sliders">
+          <label>大小 <input type="range" name="logo_size" min="10" max="100" value="{{ game.logo_size }}"><span data-out="logo_size">{{ game.logo_size }}</span></label>
+          <label>水平位置 <input type="range" name="logo_x" min="0" max="100" value="{{ game.logo_x }}"><span data-out="logo_x">{{ game.logo_x }}</span></label>
+          <label>垂直位置 <input type="range" name="logo_y" min="0" max="100" value="{{ game.logo_y }}"><span data-out="logo_y">{{ game.logo_y }}</span></label>
+        </div>
+        <div class="form_actions">
+          <button type="submit" class="btn_primary">保存 Logo 设置</button>
+        </div>
+      </form>
+    </div>
+
+    <script>
+    (function () {
+      var form = document.getElementById('logo_form');
+      if (!form) return;
+      var previewText = document.getElementById('logo_preview_text');
+      var previewImg = document.getElementById('logo_preview_img');
+      var hasImage = {{ 'true' if media.logo else 'false' }};
+      var fallbackName = {{ (game.logo_text or game.name)|tojson }};
+      function get(name) {
+        var el = form.querySelector('[name="' + name + '"]');
+        return el ? el.value : '';
+      }
+      function number(name, dflt) {
+        var n = Number(get(name));
+        return isNaN(n) ? dflt : n;
+      }
+      function mode() {
+        var el = form.querySelector('[name="logo_mode"]:checked');
+        return el ? el.value : 'text';
+      }
+      function update() {
+        var size = number('logo_size', 40);
+        var x = number('logo_x', 6);
+        var y = number('logo_y', 55);
+        var useImage = hasImage && mode() === 'image';
+        if (previewText) {
+          previewText.textContent = get('logo_text') || fallbackName;
+          previewText.style.left = x + '%';
+          previewText.style.top = y + '%';
+          previewText.style.fontSize = (size * 1.2) + 'px';
+          previewText.style.display = useImage ? 'none' : '';
+        }
+        if (previewImg) {
+          previewImg.style.left = x + '%';
+          previewImg.style.top = y + '%';
+          previewImg.style.width = size + '%';
+          previewImg.style.display = useImage ? '' : 'none';
+        }
+        var keys = ['logo_size', 'logo_x', 'logo_y'];
+        for (var ki = 0; ki < keys.length; ki++) {
+          var key = keys[ki];
+          var out = form.querySelector('[data-out="' + key + '"]');
+          if (out) out.textContent = get(key);
+        }
+      }
+      if (form.addEventListener) {
+        form.addEventListener('input', update);
+        form.addEventListener('change', update);
+      }
+      update();
+    })();
+    </script>
+
+    <div class="panel" id="sec_media">
+      <h2>宣传素材</h2>
+      <p class="hint">上架必须：应用图标、首页宣传图、商店首页图、客户端库图和至少一张实机截图。下方每张卡片左侧是当前图片、右侧是示例，按示例比例与布局制作。</p>
+
+      <h3 class="media_sub">主视觉图</h3>
+      <div class="up_grid up_grid_3">
+        {{ upload_card(game.id, csrf_token, '首页宣传图', true, '16:9 · 建议 1280×720 · ≤8MB',
+                       url_for('game_art', gid=game.id, kind='main'),
+                       url_for('static', filename='images/examples/home.svg'),
+                       'home', '上传首页宣传', (media.home.filename if media.home else ''), (media.home.id if media.home else 0), 'up_16x9') }}
+        {{ upload_card(game.id, csrf_token, '商店首页图', true, '920×430 · 商店页头图与列表胶囊',
+                       url_for('game_art', gid=game.id, kind='header'),
+                       url_for('static', filename='images/examples/store.svg'),
+                       'store', '上传商店首页图', (media.store.filename if media.store else ''), (media.store.id if media.store else 0), 'up_store') }}
+        {{ upload_card(game.id, csrf_token, '客户端库图', true, '460×215 · 客户端库页头图',
+                       url_for('game_art', gid=game.id, kind='library'),
+                       url_for('static', filename='images/examples/library.svg'),
+                       'library', '上传客户端库图', (media.library.filename if media.library else ''), (media.library.id if media.library else 0), 'up_store') }}
+      </div>
+
+      <h3 class="media_sub">实机截图</h3>
+      <div class="up_card">
+        <div class="up_card_head">
+          <div class="up_card_title">实际截图<span class="need">必要 · 至少 1 张</span></div>
+          <div class="up_card_spec">16:9 · 建议 1280×720 以上 · 最多 8 张 · 每张 ≤8MB</div>
+        </div>
+        <div class="up_pair">
+          <figure class="up_figure">
+            <div class="up_frame up_16x9 up_shots">
+              {% if media.shots %}
+              {% for shot in media.shots %}
+              <div class="up_shot">
+                <img src="{{ url_for('serve_media', gid=game.id, stored=shot.stored_name) }}" alt="实机截图">
+                <form method="post" action="{{ url_for('partner_app_media_delete', gid=game.id, mid=shot.id) }}">
+                  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+                  <button type="submit" class="btn_ghost">移除</button>
+                </form>
+              </div>
+              {% endfor %}
+              {% else %}
+              <div class="up_empty">尚未上传截图</div>
+              {% endif %}
+            </div>
+            <figcaption>当前截图（按上传顺序显示）</figcaption>
+          </figure>
+          <figure class="up_figure up_example">
+            <div class="up_frame up_16x9"><img src="{{ url_for('static', filename='images/examples/shot.svg') }}" alt="实机截图示例"></div>
+            <figcaption>示例<span class="up_hint">展示真实游戏画面，避免黑边与无关 UI</span></figcaption>
+          </figure>
+        </div>
+        <div class="up_actions">
+          <form class="js-upload" data-kind="shot" data-gid="{{ game.id }}"
+                method="post" action="{{ url_for('partner_app_media_upload_json', gid=game.id) }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="kind" value="shot">
+            <label class="btn_ghost up_pick"><span>添加截图</span>
+              <input type="file" name="file" class="up_file_pick" accept="image/png,image/jpeg,image/webp,image/gif">
+            </label>
+            <div class="up_progress" hidden><i></i><span>0%</span></div>
+            <span class="up_upload_msg"></span>
+          </form>
+        </div>
+      </div>
+
+      <h3 class="media_sub">宣传视频</h3>
+      <div class="up_card">
+        <div class="up_card_head">
+          <div class="up_card_title">宣传视频<span class="up_optional">可选，后补</span></div>
+          <div class="up_card_spec">MP4 / WebM · ≤32MB</div>
+        </div>
+        <div class="up_pair">
+          <figure class="up_figure">
+            <div class="up_frame up_16x9 up_video">
+              {% if media.video %}
+              <video controls preload="metadata" src="{{ url_for('serve_media', gid=game.id, stored=media.video.stored_name) }}"></video>
+              {% else %}
+              <div class="up_empty">尚未上传视频</div>
+              {% endif %}
+            </div>
+            <figcaption>当前视频{% if media.video %}<span class="up_file">{{ media.video.filename }}</span>{% endif %}</figcaption>
+          </figure>
+          <figure class="up_figure up_example">
+            <div class="up_frame up_16x9"><img src="{{ url_for('static', filename='images/examples/video.svg') }}" alt="宣传视频示例"></div>
+            <figcaption>示例<span class="up_hint">截取精彩画面作为封面</span></figcaption>
+          </figure>
+        </div>
+        <div class="up_actions">
+          {% if media.video %}
+          <form method="post" action="{{ url_for('partner_app_media_delete', gid=game.id, mid=media.video.id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn_ghost">移除视频</button>
+          </form>
+          {% endif %}
+          <form class="js-upload" data-kind="video" data-gid="{{ game.id }}"
+                method="post" action="{{ url_for('partner_app_media_upload_json', gid=game.id) }}" enctype="multipart/form-data">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="kind" value="video">
+            <label class="btn_ghost up_pick"><span>{% if media.video %}替换视频{% else %}上传视频{% endif %}</span>
+              <input type="file" name="file" class="up_file_pick" accept="video/mp4,video/webm">
+            </label>
+            <div class="up_progress" hidden><i></i><span>0%</span></div>
+            <span class="up_upload_msg"></span>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <form method="post" class="store_form js-autosave" data-scope="store" data-gid="{{ game.id }}"
+          action="{{ url_for('partner_app_store', gid=game.id) }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <div class="panel" id="sec_display">
+        <h2>商店展示</h2>
+        <div class="field">
+          <label>类型</label>
+          <select name="product_type">
+            <option value="game" {% if game.product_type != 'software' %}selected{% endif %}>游戏</option>
+            <option value="software" {% if game.product_type == 'software' %}selected{% endif %}>软件</option>
+          </select>
+          <p class="hint">游戏和软件都免费获取。点数只用于点数商店里的装饰。</p>
+        </div>
+        <div class="field">
+          <label>名称</label>
+          <input type="text" name="name" value="{{ game.name }}" required>
+        </div>
+        <div class="field">
+          <label>简短描述（商店卡片上显示）</label>
+          <input type="text" name="short_desc" value="{{ game.short_desc }}" maxlength="200">
+        </div>
+        <div class="field">
+          <label>关于这款游戏（每行一个段落）</label>
+          <textarea name="about" rows="8" placeholder="介绍游戏的核心玩法、特色与卖点...">{{ game.about }}</textarea>
+        </div>
+        <div class="field">
+          <label>开发商</label>
+          <input type="text" name="developer" value="{{ game.developer }}">
+        </div>
+        <div class="field">
+          <label>发行商</label>
+          <input type="text" name="publisher" value="{{ game.publisher }}">
+        </div>
+      </div>
+
+      <div class="panel" id="sec_tags">
+        <h2>标签与分类</h2>
+        <div class="field">
+          <label>商店分类</label>
+          <div class="check_row">
+            {% for t in nav_tags %}
+            <label><input type="checkbox" name="tag" value="{{ t }}" {% if t in game.tags_list %}checked{% endif %}> {{ t }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="field">
+          <label>其他标签（用逗号分隔）</label>
+          <input type="text" name="tags" value="{{ game.tags_list|reject('in', nav_tags)|join(', ') }}">
+        </div>
+        <div class="store_preview">
+          <div class="hint">当前商店卡片预览（保存后更新）</div>
+          <img src="{{ url_for('game_art', gid=game.id, kind='header') }}" alt="">
+          <strong>{{ game.name }}</strong>
+          <p>{{ game.short_desc or '还没有简短描述' }}</p>
+          <div>免费 · {{ game.kind_label }}</div>
+        </div>
+        <div class="field">
+          <label>支持平台</label>
+          <div class="check_row">
+            <label><input type="checkbox" name="os" value="win" {% if 'win' in game.os_list %}checked{% endif %}> Windows</label>
+            <label><input type="checkbox" name="os" value="mac" {% if 'mac' in game.os_list %}checked{% endif %}> macOS</label>
+            <label><input type="checkbox" name="os" value="linux" {% if 'linux' in game.os_list %}checked{% endif %}> Linux</label>
+          </div>
+        </div>
+        <div class="field">
+          <label>支持语言</label>
+          <input type="text" name="languages" value="{{ game.languages }}">
+        </div>
+        <div class="field">
+          <label>功能（用逗号分隔）</label>
+          <input type="text" name="features" value="{{ game.features }}">
+        </div>
+      </div>
+
+      <div class="panel" id="sec_release">
+        <h2>发行设置</h2>
+        <div class="field check">
+          <label><input type="checkbox" name="coming_soon" {% if game.coming_soon %}checked{% endif %}> 即将推出（尚未发行）</label>
+        </div>
+        <div class="field check">
+          <label><input type="checkbox" name="featured" {% if game.featured %}checked{% endif %}> 设为商店首页精选</label>
+        </div>
+        <div class="field">
+          <label>发行日期</label>
+          <input type="date" name="release_date" value="{{ game.release_date }}" placeholder="YYYY-MM-DD">
+        </div>
+      </div>
+
+      <div class="panel" id="sec_req">
+        <h2>系统需求</h2>
+        <p class="hint">留空的项目不会出现在商店页。推荐配置可以和最低配置写成不同的机器。</p>
+        <div class="req_grid">
+          <div>
+            <h3>最低配置</h3>
+            <div class="field"><label>操作系统</label><input type="text" name="min_os" value="{{ game.min_req_map.get('操作系统', '') }}"></div>
+            <div class="field"><label>处理器</label><input type="text" name="min_cpu" value="{{ game.min_req_map.get('处理器', '') }}"></div>
+            <div class="field"><label>内存</label><input type="text" name="min_ram" value="{{ game.min_req_map.get('内存', '') }}"></div>
+            <div class="field"><label>显卡</label><input type="text" name="min_gpu" value="{{ game.min_req_map.get('显卡', '') }}"></div>
+            <div class="field"><label>存储空间</label><input type="text" name="min_disk" value="{{ game.min_req_map.get('存储空间', '') }}"></div>
+            <div class="field"><label>备注</label><input type="text" name="min_note" value="{{ game.min_req_map.get('备注', '') }}"></div>
+          </div>
+          <div>
+            <h3>推荐配置</h3>
+            <div class="field"><label>操作系统</label><input type="text" name="rec_os" value="{{ game.rec_req_map.get('操作系统', '') }}"></div>
+            <div class="field"><label>处理器</label><input type="text" name="rec_cpu" value="{{ game.rec_req_map.get('处理器', '') }}"></div>
+            <div class="field"><label>内存</label><input type="text" name="rec_ram" value="{{ game.rec_req_map.get('内存', '') }}"></div>
+            <div class="field"><label>显卡</label><input type="text" name="rec_gpu" value="{{ game.rec_req_map.get('显卡', '') }}"></div>
+            <div class="field"><label>存储空间</label><input type="text" name="rec_disk" value="{{ game.rec_req_map.get('存储空间', '') }}"></div>
+            <div class="field"><label>备注</label><input type="text" name="rec_note" value="{{ game.rec_req_map.get('备注', '') }}"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel form_actions">
+        <button type="submit" class="btn_primary">保存商店页面</button>
+        <a class="btn_ghost" href="{{ url_for('game_page', gid=game.id) }}" target="_blank">预览商店页面</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  var csrf = document.querySelector('meta[name="csrf-token"]') ? document.querySelector('meta[name="csrf-token"]').content : '';
+  var statusEl = document.getElementById('autosave_status');
+  var statusTimer = null;
+
+  function showStatus(text, state) {
+    if (!statusEl) return;
+    statusEl.hidden = false;
+    statusEl.className = 'autosave_status' + (state ? ' ' + state : '');
+    statusEl.querySelector('.txt').textContent = text;
+    clearTimeout(statusTimer);
+    if (state === 'saved' || state === 'error') {
+      statusTimer = setTimeout(function () { statusEl.hidden = true; }, 2600);
+    }
+  }
+
+  // ---------- 选择文件即自动上传（带进度条） ----------
+  document.querySelectorAll('form.js-upload').forEach(function (form) {
+    var input = form.querySelector('.up_file_pick');
+    var barWrap = form.querySelector('.up_progress');
+    var bar = barWrap ? barWrap.querySelector('i') : null;
+    var pct = barWrap ? barWrap.querySelector('span') : null;
+    var msg = form.querySelector('.up_upload_msg');
+    var kind = form.getAttribute('data-kind');
+    var gid = form.getAttribute('data-gid');
+    if (!input) return;
+
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var fd = new FormData(form);
+      fd.set('csrf', csrf);
+      fd.set('kind', kind);
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', form.action, true);
+      xhr.setRequestHeader('X-CSRF-Token', csrf);
+      if (barWrap) barWrap.hidden = false;
+      if (bar) bar.style.width = '0%';
+      if (pct) pct.textContent = '0%';
+      if (msg) { msg.textContent = '上传中…'; msg.className = 'up_upload_msg busy'; }
+      input.disabled = true;
+
+      xhr.upload.onprogress = function (e) {
+        if (e.lengthComputable) {
+          var p = Math.round(e.loaded / e.total * 100);
+          if (bar) bar.style.width = p + '%';
+          if (pct) pct.textContent = p + '%';
+        }
+      };
+      xhr.onload = function () {
+        input.disabled = false;
+        var data = null;
+        try { data = JSON.parse(xhr.responseText); } catch (err) {}
+        if (xhr.status >= 200 && xhr.status < 300 && data && data.ok) {
+          if (bar) bar.style.width = '100%';
+          if (pct) pct.textContent = '100%';
+          if (msg) { msg.textContent = '上传成功'; msg.className = 'up_upload_msg done'; }
+          showStatus('图片已上传，正在刷新…', 'saving');
+          // 上传成功后整页刷新以回显新素材（icon/logo/主视觉/截图/视频）
+          setTimeout(function () { window.location.reload(); }, 450);
+        } else {
+          if (barWrap) barWrap.hidden = true;
+          if (msg) { msg.textContent = (data && data.error) || '上传失败'; msg.className = 'up_upload_msg fail'; }
+          showStatus('上传失败：' + ((data && data.error) || '请重试'), 'error');
+          input.value = '';
+        }
+      };
+      xhr.onerror = function () {
+        input.disabled = false;
+        if (barWrap) barWrap.hidden = true;
+        if (msg) { msg.textContent = '网络错误'; msg.className = 'up_upload_msg fail'; }
+        showStatus('上传失败：网络错误', 'error');
+        input.value = '';
+      };
+      xhr.send(fd);
+    });
+  });
+
+  // ---------- 表单更改即自动保存 ----------
+  document.querySelectorAll('form.js-autosave').forEach(function (form) {
+    var scope = form.getAttribute('data-scope');
+    var gid = form.getAttribute('data-gid');
+    var timer = null;
+    var saving = false;
+    var pending = false;
+
+    function doSave() {
+      if (saving) { pending = true; return; }
+      saving = true;
+      showStatus('正在保存…', 'saving');
+      var fd = new FormData(form);
+      fd.set('csrf', csrf);
+      fd.set('_scope', scope);
+      fetch('{{ url_for("partner_app_autosave", gid=game.id) }}', {
+        method: 'POST', body: fd, headers: { 'X-CSRF-Token': csrf }
+      }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, j: j }; }); })
+        .then(function (res) {
+          if (res.ok && res.j.ok) {
+            showStatus('已自动保存 ' + (res.j.saved_at || ''), 'saved');
+          } else {
+            showStatus('保存失败' + (res.j.error ? '：' + res.j.error : ''), 'error');
+          }
+        })
+        .catch(function () { showStatus('保存失败：网络错误', 'error'); })
+        .then(function () {
+          saving = false;
+          if (pending) { pending = false; doSave(); }
+        });
+    }
+
+    function schedule() {
+      clearTimeout(timer);
+      showStatus('有更改，准备保存…', 'saving');
+      timer = setTimeout(doSave, 700);
+    }
+
+    form.addEventListener('input', schedule);
+    form.addEventListener('change', schedule);
+  });
+})();
+</script>
+{% endblock %}

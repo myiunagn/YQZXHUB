@@ -1,0 +1,67 @@
+{% extends "admin_base.html" %}
+{% block title %}仪表盘 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_page_head">
+  <h1>仪表盘</h1>
+  <p>YQZXHUB NEXT 平台运营概览。</p>
+</div>
+
+<div class="stat_grid">
+  <div class="stat_card"><span class="stat_v">{{ stats.users }}</span><span class="stat_k">注册用户<em>今日 +{{ stats.today_users }}</em></span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats.games }}</span><span class="stat_k">游戏总数</span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats.reviews }}</span><span class="stat_k">评测总数</span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats.orders }}</span><span class="stat_k">订单数<em>今日 +{{ stats.today_orders }}</em></span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats['keys'] }}</span><span class="stat_k">已生成密钥</span></div>
+  <div class="stat_card accent"><span class="stat_v">{{ '{:,}'.format(stats['revenue']) }}</span><span class="stat_k">点数流水<em>今日 {{ '{:,}'.format(stats.today_revenue) }}</em></span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats.online }}</span><span class="stat_k">近 10 分钟在线</span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats.pending_friends }}</span><span class="stat_k">待处理好友申请</span></div>
+  <div class="stat_card accent"><span class="stat_v"><a href="{{ url_for('admin_game_reviews') }}">{{ stats.pending_games }}</a></span><span class="stat_k">待审核上架</span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats.offline_games }}</span><span class="stat_k">已下架</span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats.library }}</span><span class="stat_k">库中游戏条目</span></div>
+  <div class="stat_card"><span class="stat_v">{{ stats.messages }}</span><span class="stat_k">私信消息</span></div>
+</div>
+
+<div class="admin_grid">
+  <div class="panel">
+    <h2>近 7 天趋势</h2>
+    <p class="chart_legend"><span class="dot users"></span>注册 <span class="dot orders"></span>订单 <span class="hint">（每行显示当日注册 / 订单数）</span></p>
+    {% for t in trend %}
+    <div class="chart_row">
+      <span class="chart_day">{{ t.day }}</span>
+      <div class="chart_bars">
+        <span class="bar users" style="width:{{ t.users_pct }}%" title="注册 {{ t.users }}"></span>
+        <span class="bar orders" style="width:{{ t.orders_pct }}%" title="订单 {{ t.orders }}"></span>
+      </div>
+      <span class="chart_nums">{{ t.users }} / {{ t.orders }}</span>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="panel">
+    <h2>最近评测</h2>
+    {% if recent_reviews %}
+    <table class="data_table"><thead><tr><th>用户</th><th>游戏</th><th>评价</th><th>时间</th></tr></thead><tbody>
+      {% for r in recent_reviews %}<tr><td>{{ r.nickname }}</td><td>{{ r.gname }}</td><td>{% if r.recommended %}<span class="pill ok">推荐</span>{% else %}<span class="pill banned">不推荐</span>{% endif %}</td><td>{{ r.created_at[:16] }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="hint">暂无评测。</p>{% endif %}
+  </div>
+</div>
+
+<div class="admin_grid">
+  <div class="panel">
+    <h2>最近订单</h2>
+    {% if recent_orders %}
+    <table class="data_table"><thead><tr><th>#</th><th>用户</th><th>点数</th><th>时间</th></tr></thead><tbody>
+      {% for o in recent_orders %}<tr><td>#{{ o.id }}</td><td>{{ o.nickname }}</td><td>{{ fmt_price(o.total_cents) }}</td><td>{{ o.created_at[:16] }}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="hint">暂无订单。</p>{% endif %}
+  </div>
+  <div class="panel">
+    <h2>最近注册</h2>
+    {% if recent_users %}
+    <table class="data_table"><thead><tr><th>#</th><th>用户名</th><th>昵称</th><th>管理员</th></tr></thead><tbody>
+      {% for u in recent_users %}<tr><td>{{ u.id }}</td><td>{{ u.username }}</td><td>{{ u.nickname }}</td><td>{% if u.is_admin %}是{% else %}否{% endif %}</td></tr>{% endfor %}
+    </tbody></table>
+    {% else %}<p class="hint">暂无用户。</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

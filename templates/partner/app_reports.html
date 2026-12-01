@@ -1,0 +1,29 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 销售报告 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <h2>销售报告 · 近 30 天</h2>
+      {% if game.coming_soon %}
+      <p class="hint">游戏尚未发行，暂无销售数据。</p>
+      {% else %}
+      <div class="report_stats">
+        <div class="report_stat"><span class="k">销量</span><span class="v">{{ total_units }}</span></div>
+        <div class="report_stat"><span class="k">预估点数</span><span class="v">{{ '{:,}'.format(total_revenue) }} 点</span></div>
+        <div class="report_stat"><span class="k">平均每日</span><span class="v">{{ (total_units / 30)|round(1) }}</span></div>
+      </div>
+      <div class="bar_chart">
+        {% for u in units %}
+        <div class="bar_col" title="{{ days[loop.index0] }}：{{ u }} 份">
+          <div class="bar" style="height: {{ (u / peak * 100)|round(1) }}%"></div>
+          {% if loop.index % 5 == 1 %}<div class="bar_label">{{ days[loop.index0] }}</div>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>{% block title %}管理控制台 - YQZXHUB NEXT{% endblock %}</title>
+<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/icon.ico') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin.css') }}?v=5">
+<!--[if IE]><link rel="stylesheet" href="{{ url_for('static', filename='css/admin.ie.css') }}?v=3"><![endif]-->
+{% block head %}{% endblock %}
+</head>
+<body class="admin">
+<header id="admin_header">
+  <div class="admin_header_inner">
+    <div class="admin_brand">
+      <a class="admin_logo" href="{{ url_for('index') }}"><img src="{{ url_for('static', filename='images/logo-48.png') }}" alt="YQZXHUB" class="brand_icon"><span>YQZXHUB NEXT</span></a>
+      <span class="admin_badge">管理控制台</span>
+    </div>
+    <nav class="admin_topnav">
+      <a href="{{ url_for('index') }}">商店</a>
+      <a href="{{ url_for('partner_dashboard') }}">开发者门户</a>
+    </nav>
+    <div class="admin_account">
+      <span class="who">{{ g.user['nickname'] }}</span>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button type="submit" class="logout_btn">注销</button></form>
+    </div>
+  </div>
+</header>
+
+<div id="admin_layout">
+  <aside id="admin_sidebar">
+    <nav>
+      <a href="{{ url_for('admin_dashboard') }}" class="{% if request.endpoint == 'admin_dashboard' %}active{% endif %}">仪表盘</a>
+      <a href="{{ url_for('admin_users') }}" class="{% if request.endpoint in ('admin_users', 'admin_user_action', 'admin_user_create', 'admin_user_points', 'admin_user_password') %}active{% endif %}">用户管理</a>
+      <a href="{{ url_for('admin_games') }}" class="{% if request.endpoint in ('admin_games', 'admin_game_action') %}active{% endif %}">游戏管理</a>
+      <a href="{{ url_for('admin_game_reviews') }}" class="{% if request.endpoint == 'admin_game_reviews' %}active{% endif %}">上架审核{% if admin_pending_games %}<span class="nav_badge">{{ admin_pending_games }}</span>{% endif %}</a>
+      <a href="{{ url_for('admin_developer_reviews') }}" class="{% if request.endpoint in ('admin_developer_reviews', 'admin_developer_action') %}active{% endif %}">开发者审核{% if admin_pending_developers %}<span class="nav_badge">{{ admin_pending_developers }}</span>{% endif %}</a>
+      <a href="{{ url_for('admin_reviews') }}" class="{% if request.endpoint in ('admin_reviews', 'admin_review_delete') %}active{% endif %}">评测审核</a>
+      <a href="{{ url_for('admin_orders') }}" class="{% if request.endpoint == 'admin_orders' %}active{% endif %}">订单</a>
+      <a href="{{ url_for('admin_keys') }}" class="{% if request.endpoint in ('admin_keys', 'admin_keys_generate', 'admin_key_action') %}active{% endif %}">密钥审计</a>
+      <a href="{{ url_for('admin_notices') }}" class="{% if request.endpoint in ('admin_notices', 'admin_notice_create', 'admin_notice_action') %}active{% endif %}">站内通知</a>
+      <a href="{{ url_for('admin_shop_items') }}" class="{% if request.endpoint in ('admin_shop_items', 'admin_shop_item_action') %}active{% endif %}">点数商店{% if admin_pending_items %}<span class="nav_badge">{{ admin_pending_items }}</span>{% endif %}</a>
+    </nav>
+  </aside>
+
+  <main id="admin_main">
+    <div id="admin_flash">
+      {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}
+      <div class="flash flash_{{ cat }}">{{ m }}</div>
+      {% endfor %}{% endwith %}
+    </div>
+    {% block content %}{% endblock %}
+  </main>
+</div>
+</body>
+</html>

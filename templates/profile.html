@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% from "macros.html" import user_avatar with context %}
+{% set is_own = g.user and g.user['id'] == profile['id'] %}
+{% block title %}{{ '编辑个人资料' if edit_mode else profile['nickname'] }} - YQZXHUB NEXT{% endblock %}
+{% block body_class %}profile_page steam_profile{% endblock %}
+{% block content %}
+{% set profile_bg = equipped_token(profile, 'zybg') if equipped_token is defined else none %}
+<div class="sp_header"{% if profile_bg %} style="background-image:linear-gradient(180deg, rgba(8,8,8,.35), rgba(8,8,8,.75)), url('{{ profile_bg.url }}'); background-size:cover; background-position:center;"{% endif %}>
+  <div class="sp_header_inner">
+    <div class="sp_avatar_block">
+      <span class="sp_avatar_ring"><span class="sp_avatar_ring_inner">{{ user_avatar(profile, url_for('avatar', uid=profile['id']), 'sp_avatar') }}</span></span>
+      <span class="sp_level" title="YQZXHUB 等级" style="background: {{ level_color }}">LV.{{ level }}</span>
+    </div>
+    <div class="sp_identity">
+      <div class="sp_persona">{{ profile['nickname'] }}</div>
+      <div class="sp_persona_sub">{{ presence.status_text }}</div>
+      <div class="sp_persona_sub sp_persona_meta">
+        <span class="sp_flag">CN</span>
+        <span>@{{ profile['username'] }}</span>
+        <span class="sp_dot">·</span>
+        <span>加入于 {{ profile['created_at'][:10] }}</span>
+      </div>
+      {% if profile['bio'] %}<p class="sp_headline">{{ profile['bio'] }}</p>{% endif %}
+      <div class="sp_level_progress">
+        <span class="sp_level_progress_badge" style="background: {{ level_color }}">LV.{{ level }}</span>
+        <div class="sp_level_progress_bar"><i style="width: {{ (level_progress * 100)|round|int }}%"></i></div>
+        <span class="sp_level_progress_next">LV.{{ level + 1 }}</span>
+      </div>
+      {% if is_own %}
+      <div class="sp_head_actions">
+        {% if not edit_mode %}<a class="btn_blue" href="{{ url_for('edit_profile') }}">编辑个人资料</a>{% endif %}
+        <a class="btn_grey" href="{{ url_for('points_shop', kind='background') }}">更换全站背景</a>
+      </div>
+      {% elif g.user %}
+      <div class="sp_head_actions">
+        {% if friend_state == 'friends' %}
+          <a class="btn_green" href="{{ url_for('chat', **{'with': profile['id']}) }}">发消息</a>
+          <span class="sp_friend_tag">✓ 已是好友</span>
+        {% elif friend_state == 'sent' %}
+          <span class="sp_friend_tag">好友申请已发送</span>
+        {% elif friend_state == 'incoming' %}
+          <a class="btn_blue" href="{{ url_for('friends_page') }}">处理好友申请</a>
+        {% else %}
+          <form method="post" action="{{ url_for('friend_request_send') }}" class="inline_form">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="hidden" name="username" value="{{ profile['username'] }}">
+            <button type="submit" class="btn_blue">加好友</button>
+          </form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+    <div class="sp_head_stats">
+      <div><b>{{ level }}</b><span>等级</span></div>
+      <div><b>{{ game_count }}</b><span>游戏</span></div>
+      <div><b>{{ profile_friends|length }}</b><span>好友</span></div>
+      <div><b>{{ review_count }}</b><span>评测</span></div>
+      <div><b>{{ wish_count }}</b><span>愿望单</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="sp_nav">
+  <div class="sp_nav_inner">
+    <a href="{{ url_for('profile', username=profile['username']) }}" class="on">个人资料</a>
+    <a href="{{ url_for('friends_page') if is_own else '#' }}">好友{% if is_own %} <span class="sp_nav_count">{{ profile_friends|length }}</span>{% endif %}</a>
+    {% if is_own %}<a href="{{ url_for('library') }}">游戏</a>{% endif %}
+    {% if is_own %}<a href="{{ url_for('wallet') }}">点数</a>{% endif %}
+  </div>
+</div>
+
+<div class="sp_layout">
+  <main class="sp_main">
+    {% if edit_mode %}
+    <section class="sp_box sp_showcase">
+      <div class="sp_box_title"><h2>编辑个人资料</h2><a class="sp_more" href="{{ url_for('profile', username=profile['username']) }}">查看公开资料</a></div>
+      <div class="sp_box_body">
+        <div class="sp_avatar_edit">
+          {{ user_avatar(profile, url_for('avatar', uid=profile['id']), 'sp_avatar sp_avatar_small') }}
+          <div class="sp_avatar_edit_info">
+            <b>当前头像</b>
+            <span>支持 PNG / JPG / GIF / WEBP，最大 4 MB，会自动裁剪为 256px。</span>
+            <form method="post" action="{{ url_for('reset_avatar') }}" class="inline_form">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" class="btn_grey">恢复默认头像</button>
+            </form>
+          </div>
+        </div>
+        <form method="post" action="{{ url_for('edit_profile') }}" class="sp_form" enctype="multipart/form-data">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <label>用户名<input type="text" value="{{ profile['username'] }}" disabled></label>
+          <label>昵称<input type="text" name="nickname" value="{{ profile['nickname'] }}" maxlength="32" required></label>
+          <label>个人简介<textarea name="bio" rows="5" maxlength="500" placeholder="介绍一下自己...">{{ profile['bio'] }}</textarea></label>
+          <label>头像图片<input type="file" name="avatar" accept="image/png,image/jpeg,image/gif,image/webp"></label>
+          <label>头像色相（0-359，仅默认头像生效）<input type="number" name="hue" min="0" max="359" value="{{ profile['hue'] }}"></label>
+          <div class="sp_form_actions">
+            <button type="submit" class="btn_green">保存更改</button>
+            <a href="{{ url_for('profile', username=profile['username']) }}" class="btn_grey">取消</a>
+          </div>
+        </form>
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="sp_box sp_showcase">
+      <div class="sp_box_title"><h2>最近游戏</h2><span class="sp_more">{{ recent|length }} 款</span></div>
+      <div class="sp_box_body">
+        {% if recent %}
+        <div class="sp_game_grid">
+          {% for g in recent %}
+          <a class="sp_game_card" href="{{ url_for('game_page', gid=g.id) }}">
+            <img src="{{ url_for('game_art', gid=g.id, kind='capsule') }}" alt="">
+            <div><b>{{ g.name }}</b><span>{{ (g.playtime_min/60)|int }} 小时 · {{ g.last_played }}</span></div>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}<p class="sp_empty">暂无游戏记录。</p>{% endif %}
+      </div>
+    </section>
+
+    <section class="sp_box sp_showcase">
+      <div class="sp_box_title"><h2>最近评测</h2><span class="sp_more">{{ review_count }} 篇</span></div>
+      <div class="sp_box_body">
+        {% if reviews %}
+        <div class="sp_review_list">
+          {% for r in reviews %}
+          <article class="sp_review_item">
+            <a class="sp_review_game" href="{{ url_for('game_page', gid=r.game_id) }}">
+              <img src="{{ url_for('game_art', gid=r.game_id, kind='capsule') }}" alt="">
+              <span>{{ r.name }}</span>
+            </a>
+            <div class="sp_review_body">
+              <span class="sp_review_badge {% if r.recommended %}pos{% else %}neg{% endif %}">{{ '推荐' if r.recommended else '不推荐' }}</span>
+              <span class="sp_review_date">{{ r.created_at[:10] }}</span>
+              <p>{{ r.body }}</p>
+            </div>
+          </article>
+          {% endfor %}
+        </div>
+        {% else %}<p class="sp_empty">暂无评测。</p>{% endif %}
+      </div>
+    </section>
+
+    <section class="sp_box sp_showcase">
+      <div class="sp_box_title"><h2>愿望单</h2><span class="sp_more">{{ wish_count }} 款</span></div>
+      <div class="sp_box_body">
+        {% if wish_games %}
+        <div class="sp_game_grid">
+          {% for g in wish_games %}
+          <a class="sp_game_card" href="{{ url_for('game_page', gid=g.id) }}">
+            <img src="{{ url_for('game_art', gid=g.id, kind='capsule') }}" alt="">
+            <div><b>{{ g.name }}</b><span>愿望单</span></div>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}<p class="sp_empty">{% if is_own %}愿望单是空的。{% else %}暂无愿望单。{% endif %}</p>{% endif %}
+        {% if is_own %}<a class="btn_grey sp_inline_btn" href="{{ url_for('wishlist') }}">查看愿望单</a>{% endif %}
+      </div>
+    </section>
+
+    {% if is_own %}
+    <section class="sp_box sp_showcase">
+      <div class="sp_box_title"><h2>精选展示 · 个性化</h2><a class="sp_more" href="{{ url_for('points_shop', kind='background') }}">点数商店</a></div>
+      <div class="sp_box_body">
+        <div class="pers_row">
+          <h3>头像框</h3>
+          <p class="muted">管理员和开发者默认显示身份头像框；管理员优先。你也可以选择已拥有的点数商店边框。</p>
+          <form method="post" action="{{ url_for('set_frame') }}" class="pers_form">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <select name="frame">
+              {% for value, label in frame_choices %}
+              <option value="{{ value }}"{% if value == current_frame_choice %} selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="btn_blue">保存头像框</button>
+          </form>
+        </div>
+        <div class="pers_row">
+          <h3>全站背景</h3>
+          <p class="muted">背景会应用于商店、库、聊天等所有界面。当前：{% if equipped_bg %}{{ equipped_bg.name }}{% else %}默认（无背景）{% endif %}
+            {% if equipped_bg %}
+            <form method="post" action="{{ url_for('clear_background') }}" class="inline_form">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" class="btn_grey">恢复默认</button>
+            </form>
+            {% endif %}
+          </p>
+          <div class="bg_swatches">
+            {% for bg in owned_bg_list %}
+            <form method="post" action="{{ url_for('equip_background', bg_id=bg.id) }}" class="bg_swatch{% if equipped_bg and equipped_bg.id == bg.id %} on{% endif %}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" title="{{ bg.name }}">
+                <img src="{{ bg.url }}" alt="{{ bg.name }}">
+                <span>{{ bg.name }}</span>
+              </button>
+            </form>
+            {% else %}
+            <p class="muted">还没有全站背景。去点数商店领取免费的，或用点数兑换更多。</p>
+            {% endfor %}
+          </div>
+          <a href="{{ url_for('points_shop', kind='background') }}" class="btn_grey">去点数商店看更多背景</a>
+        </div>
+
+        <div class="pers_row">
+          <h3>头像</h3>
+          <p class="muted">从点数商店兑换的头像。当前：{% if my_avatar %}{{ my_avatar.name }}{% else %}默认{% endif %}</p>
+          <div class="token_swatches">
+            {% for it in owned_token_groups.get('tx', []) %}
+            <form method="post" action="{{ url_for('equip_token', folder='tx', item_id=it.id) }}" class="bg_swatch{% if my_avatar and my_avatar.id == it.id %} on{% endif %}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" title="{{ it.name }}"><img src="{{ it.url }}" alt="{{ it.name }}"><span>{{ it.name }}</span></button>
+            </form>
+            {% else %}<p class="muted">还没有头像。去点数商店领取免费的。</p>{% endfor %}
+          </div>
+          {% if my_avatar %}<form method="post" action="{{ url_for('clear_token', folder='tx') }}" class="inline_form"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button type="submit" class="btn_grey">恢复默认头像</button></form>{% endif %}
+          <a href="{{ url_for('points_shop', kind='avatar') }}" class="btn_grey">去点数商店看更多头像</a>
+        </div>
+
+        <div class="pers_row">
+          <h3>个人主页背景</h3>
+          <p class="muted">只铺在你的个人主页顶部，与全站背景互不影响。当前：{% if my_profile_bg %}{{ my_profile_bg.name }}{% else %}默认{% endif %}</p>
+          <div class="token_swatches">
+            {% for it in owned_token_groups.get('zybg', []) %}
+            <form method="post" action="{{ url_for('equip_token', folder='zybg', item_id=it.id) }}" class="bg_swatch{% if my_profile_bg and my_profile_bg.id == it.id %} on{% endif %}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" title="{{ it.name }}"><img src="{{ it.url }}" alt="{{ it.name }}"><span>{{ it.name }}</span></button>
+            </form>
+            {% else %}<p class="muted">还没有主页背景。去点数商店领取免费的。</p>{% endfor %}
+          </div>
+          {% if my_profile_bg %}<form method="post" action="{{ url_for('clear_token', folder='zybg') }}" class="inline_form"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button type="submit" class="btn_grey">恢复默认</button></form>{% endif %}
+          <a href="{{ url_for('points_shop', kind='profile_bg') }}" class="btn_grey">去点数商店看更多主页背景</a>
+        </div>
+
+        <div class="pers_row">
+          <h3>头像框</h3>
+          <p class="muted">叠加在头像外圈的圆环。当前：{% if my_frame_token %}{{ my_frame_token.name }}{% else %}身份默认{% endif %}</p>
+          <div class="token_swatches">
+            {% for it in owned_token_groups.get('txk', []) %}
+            <form method="post" action="{{ url_for('equip_token', folder='txk', item_id=it.id) }}" class="bg_swatch{% if my_frame_token and my_frame_token.id == it.id %} on{% endif %}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" title="{{ it.name }}"><img src="{{ it.url }}" alt="{{ it.name }}"><span>{{ it.name }}</span></button>
+            </form>
+            {% else %}<p class="muted">还没有头像框。去点数商店领取免费的。</p>{% endfor %}
+          </div>
+          {% if my_frame_token %}<form method="post" action="{{ url_for('clear_token', folder='txk') }}" class="inline_form"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button type="submit" class="btn_grey">恢复默认</button></form>{% endif %}
+          <a href="{{ url_for('points_shop', kind='frame') }}" class="btn_grey">去点数商店看更多头像框</a>
+        </div>
+
+        <div class="pers_row">
+          <h3>表情</h3>
+          <p class="muted">兑换后可在评测与聊天中使用。当前：{% if my_emoticon %}{{ my_emoticon.name }}{% else %}默认{% endif %}</p>
+          <div class="token_swatches">
+            {% for it in owned_token_groups.get('bq', []) %}
+            <form method="post" action="{{ url_for('equip_token', folder='bq', item_id=it.id) }}" class="bg_swatch{% if my_emoticon and my_emoticon.id == it.id %} on{% endif %}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" title="{{ it.name }}"><img src="{{ it.url }}" alt="{{ it.name }}"><span>{{ it.name }}</span></button>
+            </form>
+            {% else %}<p class="muted">还没有表情。去点数商店领取免费的。</p>{% endfor %}
+          </div>
+          <a href="{{ url_for('points_shop', kind='emoticon') }}" class="btn_grey">去点数商店看更多表情</a>
+        </div>
+      </div>
+    </section>
+    {% endif %}
+  </main>
+
+  <aside class="sp_side">
+    <section class="sp_box">
+      <div class="sp_box_title"><h2>徽章</h2></div>
+      <div class="sp_box_body">
+        <div class="sp_badge_row">
+          <span class="sp_badge" style="background: {{ level_color }}">LV.{{ level }}</span>
+          <div><b>YQZXHUB 等级</b><p>{{ game_count }} 款游戏 · {{ hours|int }} 小时 · {{ review_count }} 篇评测</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="sp_box">
+      <div class="sp_box_title"><h2>个人资料</h2></div>
+      <div class="sp_box_body">
+        <div class="sp_kv"><span>昵称</span><b>{{ profile['nickname'] }}</b></div>
+        <div class="sp_kv"><span>账户</span><b>@{{ profile['username'] }}</b></div>
+        <div class="sp_kv"><span>加入时间</span><b>{{ profile['created_at'][:10] }}</b></div>
+        <div class="sp_kv"><span>等级</span><b>{{ level }}</b></div>
+        <div class="sp_kv"><span>游戏 / 评测</span><b>{{ game_count }} / {{ review_count }}</b></div>
+      </div>
+    </section>
+
+    <section class="sp_box">
+      <div class="sp_box_title"><h2>好友 <span class="sp_count">{{ profile_friends|length }}</span></h2>{% if is_own %}<a class="sp_more" href="{{ url_for('chat') }}">查看全部</a>{% endif %}</div>
+      <div class="sp_box_body sp_friend_list">
+        {% for f in profile_friends %}
+        <a class="sp_friend" href="{{ url_for('profile', username=f.username) }}">
+          {{ user_avatar(f, url_for('avatar', uid=f.id)) }}
+          <span class="sp_friend_meta"><b>{{ f.nickname }}</b><i class="{% if f.online %}on{% endif %}">{{ '在线' if f.online else '离线' }}</i></span>
+        </a>
+        {% else %}<p class="sp_empty">还没有好友。</p>{% endfor %}
+      </div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

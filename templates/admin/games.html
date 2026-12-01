@@ -1,0 +1,88 @@
+{% extends "admin_base.html" %}
+{% block title %}游戏管理 - 管理控制台{% endblock %}
+{% block content %}
+{% set status_labels = {'draft': '草稿', 'pending': '审核中', 'approved': '已上架', 'rejected': '未通过', 'offline': '已下架'} %}
+<div class="admin_page_head">
+  <h1>游戏管理</h1>
+  <p>共 {{ games|length }} 款结果。可搜索、筛选上架状态、审核、上下架或删除。</p>
+</div>
+
+<div class="panel">
+  <form class="admin_toolbar" method="get" action="{{ url_for('admin_games') }}">
+    <input type="text" name="q" value="{{ q }}" placeholder="搜索游戏名 / 开发商">
+    <select name="status">
+      <option value=""{% if not status %} selected{% endif %}>全部上架状态</option>
+      <option value="pending"{% if status == 'pending' %} selected{% endif %}>审核中</option>
+      <option value="approved"{% if status == 'approved' %} selected{% endif %}>已上架</option>
+      <option value="rejected"{% if status == 'rejected' %} selected{% endif %}>未通过</option>
+      <option value="offline"{% if status == 'offline' %} selected{% endif %}>已下架</option>
+      <option value="draft"{% if status == 'draft' %} selected{% endif %}>草稿</option>
+    </select>
+    <select name="filter">
+      <option value=""{% if not filter %} selected{% endif %}>全部发行状态</option>
+      <option value="featured"{% if filter == 'featured' %} selected{% endif %}>精选</option>
+      <option value="released"{% if filter == 'released' %} selected{% endif %}>已发行</option>
+      <option value="soon"{% if filter == 'soon' %} selected{% endif %}>即将推出</option>
+    </select>
+    <button type="submit" class="btn_sm">筛选</button>
+    <a class="btn_sm" href="{{ url_for('admin_games') }}">重置</a>
+    <a class="btn_sm" href="{{ url_for('admin_game_reviews') }}">前往上架审核</a>
+  </form>
+</div>
+
+<div class="panel">
+  {% if games %}
+  <table class="data_table">
+    <thead><tr><th>#</th><th>名称</th><th>开发商</th><th>拥有者</th><th>点数</th><th>销量</th><th>评测</th><th>上架状态</th><th>发行</th><th>精选</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for g in games %}
+    <tr>
+      <td>{{ g.id }}</td>
+      <td><a href="{{ url_for('game_page', gid=g.id) }}" target="_blank">{{ g.name }}</a></td>
+      <td>{{ g.developer }}</td>
+      <td>{{ g.owner or '—' }}</td>
+      <td>{{ fmt_price(g.final_cents) }}</td>
+      <td>{{ g.owner_count }}</td>
+      <td>{{ g.review_count }}</td>
+      <td><span class="pill st_{{ g.status }}">{{ status_labels.get(g.status, g.status) }}</span></td>
+      <td>{% if g.coming_soon %}<span class="pill">即将推出</span>{% else %}<span class="pill ok">已发行</span>{% endif %}</td>
+      <td>{% if g.featured %}<span class="pill admin">精选</span>{% else %}—{% endif %}</td>
+      <td class="user_actions">
+        {% if g.status == 'pending' %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='approve') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">通过审核</button></form>
+        <details class="inline_details">
+          <summary class="btn_sm">拒绝</summary>
+          <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='reject') }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <input type="text" name="reason" maxlength="300" placeholder="拒绝原因">
+            <button type="submit" class="btn_sm">确认拒绝</button>
+          </form>
+        </details>
+        {% elif g.status == 'approved' %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='offline') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">下架</button></form>
+        {% elif g.status == 'offline' %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='online') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">重新上架</button></form>
+        {% elif g.status == 'rejected' or g.status == 'draft' %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='approve') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">通过并上架</button></form>
+        {% endif %}
+        {% if g.featured %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='unfeature') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">取消精选</button></form>
+        {% else %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='feature') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">设为精选</button></form>
+        {% endif %}
+        {% if g.coming_soon %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='release') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">设为已发行</button></form>
+        {% else %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='soon') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">设为即将推出</button></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('admin_game_action', gid=g.id, action='delete') }}" onsubmit="return confirm('删除「{{ g.name }}」及其关联数据？');"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm danger">删除</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">没有符合条件的游戏。</p>
+  {% endif %}
+</div>
+{% endblock %}

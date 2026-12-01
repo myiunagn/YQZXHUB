@@ -1,0 +1,89 @@
+{% extends "partner_base.html" %}
+{% block title %}点数商店物品 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout single">
+  <div class="app_main">
+    <div class="panel">
+      <h2>点数商店物品 · 设置</h2>
+      <p class="hint">在这里添加点数商店的装饰物品。开发者提交的物品需要管理员审核后才会上架；管理员添加的物品会直接上架。物品按「游戏 / 系列」分类展示，不再按物品类型分栏。</p>
+    </div>
+
+    <div class="panel">
+      <h2>添加物品</h2>
+      <form method="post" enctype="multipart/form-data" class="shop_item_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <div class="field">
+          <label>物品名称</label>
+          <input type="text" name="name" maxlength="80" required placeholder="例如：雪原头像框">
+        </div>
+        <div class="field">
+          <label>游戏 / 系列分类</label>
+          <input type="text" name="category" maxlength="60" list="shop_category_list" placeholder="选择已有游戏或填写系列名，留空为「通用」">
+          <datalist id="shop_category_list">
+            {% for c in categories %}<option value="{{ c }}">{% endfor %}
+          </datalist>
+          <p class="hint">已存在的分类：{{ categories|join('、') or '暂无' }}</p>
+        </div>
+        <div class="field">
+          <label>物品类型（决定装备生效方式）</label>
+          <select name="kind" required>
+            {% for key, folder in kind_options.items() %}
+            <option value="{{ key }}">{{ {'background':'全站背景','avatar':'头像','profile_bg':'个人主页背景','emoticon':'表情','frame':'头像框'}.get(key, key) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="field">
+          <label>所需点数（0 为免费）</label>
+          <input type="number" name="price" min="0" value="0">
+        </div>
+        <div class="field">
+          <label>物品图片（PNG/JPG/WEBP/GIF，≤4MB）</label>
+          <input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" required>
+        </div>
+        <div class="field">
+          <label>描述</label>
+          <textarea name="description" rows="3" maxlength="500" placeholder="简单介绍这件装饰物品"></textarea>
+        </div>
+        <div class="form_actions">
+          <button type="submit" class="btn_primary">{% if g.user['is_admin'] %}直接上架{% else %}提交审核{% endif %}</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>我提交的物品</h2>
+      {% if items %}
+      <table class="data_table">
+        <thead><tr><th>图片</th><th>名称</th><th>分类</th><th>类型</th><th>点数</th><th>状态</th><th>提交时间</th><th>操作</th></tr></thead>
+        <tbody>
+        {% for it in items %}
+        <tr>
+          <td><img class="shop_item_thumb" src="{{ it.url }}" alt=""></td>
+          <td>{{ it.name }}</td>
+          <td>{{ it.category or '通用' }}</td>
+          <td>{{ it.kind_label }}</td>
+          <td>{{ '免费' if it.price <= 0 else (it.price|string + ' 点') }}</td>
+          <td>
+            <span class="st_pill st_{{ it.status }}">{{ {'pending':'审核中','approved':'已上架','rejected':'未通过'}.get(it.status, it.status) }}</span>
+            {% if it.status == 'rejected' and it.review_note %}<br><small class="hint error">{{ it.review_note }}</small>{% endif %}
+          </td>
+          <td>{{ it.created_at[:16] }}</td>
+          <td>
+            {% if it.status != 'approved' or g.user['is_admin'] %}
+            <form method="post" action="{{ url_for('partner_shop_item_delete', iid=it.id) }}" onsubmit="return confirm('删除物品「{{ it.name }}」？');">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" class="btn_mini ghost danger">删除</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="hint">还没有提交任何物品。</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+{% block title %}点数账户 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}wallet_page{% endblock %}
+{% block content %}
+<div class="page_header"><h1>点数账户</h1><p>购买游戏和兑换装饰都使用点数。</p></div>
+<div class="wallet_container">
+  <div class="wallet_balance">
+    <h2>当前点数</h2>
+    <div class="balance_amount">{{ '{:,}'.format(g.user['wallet_cents']) }} 点</div>
+    <a class="btn_blue" href="{{ url_for('points_shop') }}">前往点数商店</a>
+  </div>
+
+  <div class="wallet_recharge">
+    <h2>每日签到</h2>
+    <p>新账户从 0 点开始，每天签到获得 100 点。撰写评测每次获得 80 点。</p>
+    {% if claimed_today %}
+    <p>今天已经签到。</p>
+    {% else %}
+    <form method="post" action="{{ url_for('claim_points') }}">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <button type="submit" class="btn_green">签到，领取 100 点</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="wallet_history">
+    <h2>已兑换的装饰</h2>
+    {% if owned_items %}
+    <div class="points_home_grid">
+      {% for item in owned_items %}
+      <a class="point_card" href="{{ url_for('points_shop', category=item.category) }}">
+        {% if item.image_url %}<img src="{{ item.image_url }}" alt="{{ item.name }}">{% endif %}
+        <div class="point_card_body"><div class="point_card_name">{{ item.name }}</div></div>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p>还没有兑换物品。</p>
+    {% endif %}
+  </div>
+
+  <div class="wallet_history">
+    <h2>点数记录</h2>
+    {% if log %}
+    <table class="transactions_table">
+      <thead><tr><th>时间</th><th>说明</th><th>点数</th></tr></thead>
+      <tbody>
+        {% for row in log %}
+        <tr>
+          <td>{{ row.created_at[:16] }}</td>
+          <td>{{ row.reason }}</td>
+          <td>{{ '{:+,}'.format(row.delta) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>暂无点数记录。</p>
+    {% endif %}
+  </div>
+
+  <div class="wallet_history">
+    <h2>游戏订单</h2>
+    {% if history %}
+    <table class="transactions_table">
+      <thead><tr><th>订单号</th><th>日期</th><th>游戏</th><th>点数</th></tr></thead>
+      <tbody>
+        {% for o in history %}
+        <tr>
+          <td>#{{ o.id }}</td>
+          <td>{{ o.created_at[:16] }}</td>
+          <td>{{ o.names|join('、') }}</td>
+          <td>{{ fmt_price(o.total_cents) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p>暂无游戏订单。</p>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

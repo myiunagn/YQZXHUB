@@ -1,0 +1,210 @@
+{% extends "base.html" %}
+{% from "macros.html" import price_block, wish_btn, cart_form, capsule, user_avatar with context %}
+{% block title %}{{ game.name }} - YQZXHUB NEXT{% endblock %}
+{% block body_class %}app_page{% endblock %}
+{% block content %}
+{% set has_logo_image = media.logo and game.logo_mode == 'image' %}
+{% set has_logo_text = (game.logo_text or '')|trim %}
+<div class="app_header" style="background:linear-gradient(180deg,hsl({{ game.hue }},20%,10%) 0%,#1b2838 100%)">
+  <div class="header_image"><img src="{{ url_for('game_art', gid=game.id, kind='header') }}" alt="{{ game.name }}"></div>
+  {% if has_logo_image %}
+  <img class="game_logo_image" src="{{ url_for('serve_media', gid=game.id, stored=media.logo.stored_name) }}" alt=""
+       style="width:{{ game.logo_size }}%;left:{{ game.logo_x }}%;top:{{ game.logo_y }}%;">
+  {% elif has_logo_text %}
+  <div class="game_logo_text" style="left:{{ game.logo_x }}%;top:{{ game.logo_y }}%;font-size:{{ (game.logo_size * 1.2)|round|int }}px;">{{ game.logo_text }}</div>
+  {% endif %}
+  <div class="header_content">
+    <div class="app_title_row">
+      <img class="app_icon" src="{{ url_for('game_icon', gid=game.id) }}" alt="">
+      <h1 class="apphub_AppName">{{ game.name }}</h1>
+    </div>
+  </div>
+</div>
+
+<div class="page_content_ctn">
+  {% if announcements %}
+  <div style="grid-column:1/-1;margin-bottom:16px">
+    {% for a in announcements %}
+    <div class="game_announcement">
+      <div class="gat">{{ a.title }}</div>
+      {% if a.body %}<div class="gab">{{ a.body }}</div>{% endif %}
+      <div class="gad">{{ {'update':'版本更新','notice':'通知','event':'活动'}.get(a.kind, a.kind) }} · {{ a.published_at[:16] or a.created_at[:16] }}</div>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="leftcol">
+    <div class="page_bg_image"><img src="{{ url_for('game_art', gid=game.id, kind='main') }}" alt=""></div>
+
+    {% if media.video %}
+    <video class="app_trailer" controls preload="metadata" src="{{ url_for('serve_media', gid=game.id, stored=media.video.stored_name) }}"></video>
+    {% endif %}
+    <div class="app_gallery_carousel" id="app_gallery_carousel"
+         data-shots="{{ media.shots|map(attribute='stored_name')|join(',') if media.shots else '' }}">
+      <div class="gallery_main" id="gallery_main">
+        {% if media.shots %}
+        <img id="gallery_main_img" src="{{ url_for('serve_media', gid=game.id, stored=media.shots[0].stored_name) }}" alt="">
+        {% else %}
+        <img id="gallery_main_img" src="{{ url_for('game_art', gid=game.id, kind='shot', n=1) }}" alt="">
+        {% endif %}
+        <button type="button" class="gallery_arrow left" id="gallery_prev" title="上一张">‹</button>
+        <button type="button" class="gallery_arrow right" id="gallery_next" title="下一张">›</button>
+        <div class="gallery_counter" id="gallery_counter"></div>
+      </div>
+      <div class="gallery_thumbs" id="gallery_thumbs">
+        {% if media.shots %}
+          {% for shot in media.shots %}
+          <button type="button" class="gallery_thumb{% if loop.first %} on{% endif %}" data-src="{{ url_for('serve_media', gid=game.id, stored=shot.stored_name) }}"><img src="{{ url_for('serve_media', gid=game.id, stored=shot.stored_name) }}" alt=""></button>
+          {% endfor %}
+        {% else %}
+          {% for n in range(1,5) %}
+          <button type="button" class="gallery_thumb{% if n == 1 %} on{% endif %}" data-src="{{ url_for('game_art', gid=game.id, kind='shot', n=n) }}"><img src="{{ url_for('game_art', gid=game.id, kind='shot', n=n) }}" alt=""></button>
+          {% endfor %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="about_section">{{ game.about_html|safe }}</div>
+
+    <div class="glance_section">
+      <div class="glance_item"><span class="label">总体评测：</span><span class="review_{{ game.review_class }}">{{ game.review_text }}</span>{% if game.review_total %} ({{ '{:,}'.format(game.review_total) }}){% endif %}</div>
+      {% if game.tags_list %}
+      <div class="glance_item"><span class="label">标签：</span>{% for t in game.tags_list %}<a class="app_tag" href="{{ url_for('search', tags=t) }}">{{ t }}</a>{% endfor %}</div>
+      {% endif %}
+    </div>
+
+    <div class="sys_req" id="game_area_sys_req">
+      <h2>系统需求</h2>
+      {% if min_req %}
+      <h3>最低配置</h3>
+      <ul>{% for k,v in min_req.items() %}<li><strong>{{ k }}：</strong>{{ v }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if rec_req %}
+      <h3>推荐配置</h3>
+      <ul>{% for k,v in rec_req.items() %}<li><strong>{{ k }}：</strong>{{ v }}</li>{% endfor %}</ul>
+      {% endif %}
+    </div>
+
+    <div id="reviews" class="reviews_section">
+      <h2>用户评测</h2>
+      <div class="review_header">
+        <span>共 {{ '{:,}'.format(game.review_total) }} 篇评测{% if recent_count %} · 近30天 <span class="review_{{ recent_summary[1] }}">{{ recent_summary[0] }}</span>{% endif %}</span>
+        <select onchange="location.href='?filter='+this.value+'&sort={{ rsort }}#reviews'">
+          <option value="all" {% if rfilter=='all' %}selected{% endif %}>全部</option>
+          <option value="positive" {% if rfilter=='positive' %}selected{% endif %}>推荐</option>
+          <option value="negative" {% if rfilter=='negative' %}selected{% endif %}>不推荐</option>
+        </select>
+      </div>
+
+      {% if my_review %}<div class="my_review">
+        <h3>你的评测</h3>
+        <div class="review_box">
+          <div class="review_badge {% if my_review.recommended %}positive{% else %}negative{% endif %}">{% if my_review.recommended %}推荐{% else %}不推荐{% endif %}</div>
+          <div class="review_body">{{ my_review.body }}</div>
+          <div class="review_meta">{{ my_review.created_at[:10] }}</div>
+        </div>
+      </div>{% elif g.user and game.id in owned %}
+      <div class="write_review_form" id="write_review">
+        <h3>撰写评测</h3>
+        <form method="post" action="{{ url_for('post_review', gid=game.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <fieldset><legend>你的意见</legend>
+          <label><input type="radio" name="recommended" value="1" checked>推荐</label>
+          <label><input type="radio" name="recommended" value="0">不推荐</label>
+          </fieldset>
+          <textarea name="body" rows="5" placeholder="分享你对这款游戏的想法..." required></textarea>
+          <button type="submit" class="btn_green">发布评测</button>
+        </form>
+      </div>
+      {% endif %}
+
+      <div class="reviews_list">
+        {% for r in reviews %}
+        <div class="review_item">
+          {{ user_avatar({'id': r.uid, 'frame': r.frame, 'is_admin': r.is_admin}, url_for('avatar', uid=r.uid), 'review_avatar') }}
+          <div class="review_info">
+            <a class="review_author" href="{{ url_for('profile', username=r.user_id) }}">{{ r.nickname }}</a>
+            <div class="review_badge {% if r.recommended %}positive{% else %}negative{% endif %}">{% if r.recommended %}推荐{% else %}不推荐{% endif %}</div>
+          </div>
+          <div class="review_text">{{ r.body }}</div>
+          {% if r.developer_reply %}
+          <div class="game_announcement" style="margin:8px 0 0;font-size:13px">
+            <div class="gat">开发者回复 <span style="font-weight:400;color:#999">· {{ r.replied_at[:10] }}</span></div>
+            <div class="gab">{{ r.developer_reply }}</div>
+          </div>
+          {% endif %}
+          <div class="review_footer">
+            <span>{{ r.created_at[:10] }} · {{ ((r.playtime_min or 0)/60)|int }} 小时</span>
+            {% if g.user %}
+            <button class="vote_btn helpful_btn {% if (r.id,'helpful') in voted %}active{% endif %}" data-rid="{{ r.id }}" data-kind="helpful">有价值({{ r.helpful }})</button>
+            <button class="vote_btn funny_btn {% if (r.id,'funny') in voted %}active{% endif %}" data-rid="{{ r.id }}" data-kind="funny">搞笑({{ r.funny }})</button>
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    {% if similar %}
+    <div class="similar_section"><h2>你可能还喜欢</h2>
+      <div class="grid4">{% for gm in similar[:4] %}{{ capsule(gm) }}{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% if same_dev %}
+    <div class="similar_section"><h2>更多来自 {{ game.developer }} 的游戏</h2>
+      <div class="grid4">{% for gm in same_dev %}{{ capsule(gm) }}{% endfor %}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="rightcol">
+    <div class="purchase_box">
+      <div class="purchase_header">
+        <h2>{{ game.name }}</h2>
+        {{ price_block(game, 'big') }}
+      </div>
+      <div class="purchase_buttons">
+        {{ cart_form(game, '添加至购物车', 'cart') }}
+        {% if download_build %}
+          {% if session.get('client_port') %}
+            {% if game.id in owned %}
+            <button type="button" class="btn_green" data-client-install="{{ game.id }}" data-client-port="{{ session.client_port }}">下载到客户端</button>
+            {% endif %}
+          {% else %}
+          <a class="btn_green install_client_btn" id="client_install_btn"
+             href="{{ url_for('client_download') }}" data-appid="{{ game.id }}">安装</a>
+          {% endif %}
+          {% if g.user %}
+          <a class="btn_blue" href="{{ url_for('store_download', gid=game.id) }}">网页下载</a>
+          {% else %}
+          <a class="btn_blue" href="{{ url_for('login', next=request.path) }}">网页下载</a>
+          {% endif %}
+        {% elif not game.coming_soon %}
+          <span class="btn_disabled" title="开发者还没有发布正式渠道的可下载版本">暂无下载</span>
+        {% endif %}
+        {% if not game.coming_soon %}{{ wish_btn(game) }}{% endif %}
+      </div>
+      {% if download_build %}
+      <p class="install_hint">「添加到库」只把游戏加入账号库；「下载到客户端」会直接让本机客户端开始下载安装；「网页下载」直接下载当前版本文件包。</p>
+      {% elif not game.coming_soon %}
+      <p class="install_hint">开发者还没有发布正式渠道的可下载版本，暂时只能添加到库；发布构建后这里会出现「下载到客户端」和「网页下载」。</p>
+      {% if g.user and (g.user['id'] == game.owner_id or g.user['is_admin']) %}
+      <p class="install_hint"><a href="{{ url_for('partner_app_builds', gid=game.id) }}">去开发者门户上传可下载版本 →</a></p>
+      {% endif %}
+      {% endif %}
+      <div class="purchase_info">
+        <div><strong>游戏类型：</strong>{{ game.kind_label }} · 免费</div>
+        <div><a href="{{ url_for('community', gid=game.id) }}">社区中心 · 讨论、指南与工坊</a></div>
+        <div><strong>开发商：</strong><a href="{{ url_for('search', term=game.developer) }}">{{ game.developer }}</a></div>
+        <div><strong>发行商：</strong><a href="{{ url_for('search', term=game.publisher) }}">{{ game.publisher }}</a></div>
+        <div><strong>发行日期：</strong>{{ game.release_text }}</div>
+        <div><strong>语言：</strong>{{ game.languages }}</div>
+        <div><strong>功能：</strong>{{ game.features }}</div>
+        {% if download_build %}
+        <div><strong>当前版本：</strong>{{ download_build.version }} · {{ (download_build.filesize / 1024 / 1024)|round(1) }} MB · 支持断点续传</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

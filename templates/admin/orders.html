@@ -1,0 +1,22 @@
+{% extends "admin_base.html" %}
+{% block title %}订单 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_page_head">
+  <h1>订单</h1>
+  <p>共 {{ orders|length }} 笔订单。</p>
+</div>
+<div class="panel">
+  {% if orders %}
+  <table class="data_table">
+    <thead><tr><th>#</th><th>用户</th><th>点数</th><th>商品 ID</th><th>时间</th></tr></thead>
+    <tbody>
+    {% for o in orders %}
+    <tr><td>#{{ o.id }}</td><td>{{ o.nickname }}（{{ o.username }}）</td><td>{{ fmt_price(o.total_cents) }}</td><td class="review_body">{{ o.items }}</td><td>{{ o.created_at[:16] }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">暂无订单。</p>
+  {% endif %}
+</div>
+{% endblock %}

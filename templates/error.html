@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}错误 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}error_page{% endblock %}
+{% block content %}
+<div class="error_container">
+  <h1>{{ code }}</h1>
+  <h2>{{ message }}</h2>
+  <p>{{ description }}</p>
+  <a href="{{ url_for('index') }}" class="btn_blue">返回首页</a>
+</div>
+{% endblock %}

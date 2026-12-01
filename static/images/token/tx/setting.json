@@ -1,0 +1,33 @@
+{
+  "_comment": "头像清单。file 为同目录下的图片文件；price 为点数价格，0 表示免费。新增头像只需放入图片并在这里加一条。",
+  "items": [
+    {
+      "id": "tx_1",
+      "file": "tx_1.png",
+      "name": "银",
+      "description": "冷调银灰头像。免费头像，所有账号都可以直接使用。",
+      "price": 0
+    },
+    {
+      "id": "tx_2",
+      "file": "tx_2.png",
+      "name": "岚",
+      "description": "山雾一样的灰蓝色头像。",
+      "price": 200
+    },
+    {
+      "id": "tx_3",
+      "file": "tx_3.png",
+      "name": "昼",
+      "description": "暖白日光头像，适合明亮的账号形象。",
+      "price": 400
+    },
+    {
+      "id": "tx_4",
+      "file": "tx_4.png",
+      "name": "夜",
+      "description": "深灰夜色头像，安静而克制。",
+      "price": 600
+    }
+  ]
+}

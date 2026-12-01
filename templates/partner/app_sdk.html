@@ -1,0 +1,115 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · yqzxhubwork - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <h2>yqzxhubwork</h2>
+      <p class="hint">桌面客户端登录一次后读取这里的启动参数、存档方式和云存档配置。启动程序和安装类型在「版本管理」上传版本时按版本选择。服务端密钥不要放进游戏安装包。</p>
+      <div class="overview_grid">
+        <div class="overview_item"><span class="k">AppID</span><span class="v">{{ game.id }}</span></div>
+        <div class="overview_item"><span class="k">接口根路径</span><span class="v mono">/api/yqzxhubwork/v1</span></div>
+        <div class="overview_item"><span class="k">服务端密钥</span><span class="v sdk_key">{{ settings.api_key }}</span></div>
+      </div>
+      <form method="post" class="form_actions">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="rotate">
+        <button type="submit" class="btn_ghost">更换服务端密钥</button>
+      </form>
+    </div>
+
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <input type="hidden" name="action" value="save">
+      <div class="panel">
+        <h2>启动参数</h2>
+        <div class="field">
+          <label>启动参数</label>
+          <input type="text" name="launch_args" value="{{ settings.launch_args }}" placeholder="-windowed">
+        </div>
+        <div class="field">
+          <label>前置程序说明</label>
+          <textarea name="prereq" rows="3" placeholder="例如先安装运行库，再启动游戏">{{ settings.prereq }}</textarea>
+        </div>
+      </div>
+
+      {% if game.product_type != 'software' %}
+      <div class="panel">
+        <h2>存档方式</h2>
+        <p class="hint">选择客户端与服务端如何保存玩家进度。本地存档按路径在启动前复制、退出后回写；云存档上传至服务端，支持多设备同步。</p>
+        <div class="field">
+          <label>存档模式</label>
+          <select name="save_mode">
+            <option value="both" {% if settings.save_mode == 'both' %}selected{% endif %}>本地 + 云（推荐，双保险）</option>
+            <option value="local" {% if settings.save_mode == 'local' %}selected{% endif %}>仅本地存档</option>
+            <option value="cloud" {% if settings.save_mode == 'cloud' %}selected{% endif %}>仅云存档</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>主存档位置</label>
+          <input type="text" name="save_dir" value="{{ settings.save_dir or '' }}" placeholder="%APPDATA%\游戏名\Saves 或 saves">
+          <p class="hint">单个路径，兼容环境变量（如 %APPDATA%、%USERPROFILE%）与相对路径。客户端启动前复制到此，退出后回写。</p>
+        </div>
+        <div class="field">
+          <label>附加存档路径（每行一个）</label>
+          <textarea name="save_paths" rows="4" placeholder="%USERPROFILE%\Documents\MyGame\Saves&#10;%APPDATA%\MyGame\Config">{{ settings.save_paths or '' }}</textarea>
+          <p class="hint">支持多个路径、环境变量与通配符，客户端会逐一匹配并同步。留空则只使用上面的主存档位置。</p>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>云存档</h2>
+        <label class="check_row">
+          <label><input type="checkbox" name="cloud_enabled" {% if settings.cloud_enabled %}checked{% endif %}> 开启云存档</label>
+        </label>
+        <p class="hint">开启后客户端可调用云存档接口上传/下载进度。关闭不影响已有存档数据。</p>
+        <div class="field" style="margin-top:12px">
+          <label>云端根目录</label>
+          <input type="text" name="cloud_root" value="{{ settings.cloud_root or 'saves' }}" placeholder="saves">
+        </div>
+        <div class="field">
+          <label>每玩家配额（MB，1–256）</label>
+          <input type="number" name="quota_mb" min="1" max="256" value="{{ (settings.cloud_quota // 1048576) or 10 }}">
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="panel">
+        <div class="form_actions"><button type="submit" class="btn_primary">保存 yqzxhubwork 配置</button></div>
+      </div>
+    </form>
+
+    <div class="panel">
+      <h2>客户端调用顺序</h2>
+      <pre class="sdk_sample">POST /api/yqzxhubwork/v1/auth
+{"username":"玩家账号","password":"密码","appid":{{ game.id }}}
+
+GET /api/yqzxhubwork/v1/apps/{{ game.id }}/install
+Authorization: Bearer &lt;token&gt;
+
+GET /api/yqzxhubwork/v1/apps/{{ game.id }}/build
+Authorization: Bearer &lt;token&gt;
+
+GET /api/yqzxhubwork/v1/apps/{{ game.id }}/cloud
+PUT /api/yqzxhubwork/v1/apps/{{ game.id }}/cloud/saves/slot1.sav
+DELETE /api/yqzxhubwork/v1/apps/{{ game.id }}/cloud/saves/slot1.sav</pre>
+      <p class="hint">旧接口前缀 /api/yqzxwork/v1 仍然可用，推荐新接入使用 /api/yqzxhubwork/v1。</p>
+    </div>
+
+    <div class="panel">
+      <h2>最近云存档</h2>
+      {% if saves %}
+      <table class="data_table">
+        <thead><tr><th>玩家</th><th>文件</th><th>大小</th><th>更新时间</th></tr></thead>
+        <tbody>
+        {% for s in saves %}
+        <tr><td>{{ s.username }}</td><td>{{ s.name }}</td><td>{{ s.size }} B</td><td>{{ s.updated_at[:16] }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}<p class="hint">还没有客户端写入的存档。</p>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

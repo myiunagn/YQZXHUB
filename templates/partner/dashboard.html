@@ -1,0 +1,108 @@
+{% extends "partner_base.html" %}
+{% block title %}仪表盘 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="partner_content">
+  <div class="dashboard_head">
+    <div>
+      <h1>您好，{{ g.user['nickname'] }}</h1>
+      <p>欢迎来到 YQZXHUB NEXT 开发者门户。在这里管理您的游戏与应用。</p>
+    </div>
+    <div class="head_actions">
+      {% if not has_individual %}
+      <a class="btn_ghost" href="{{ url_for('partner_new_developer', kind='individual') }}">开发者注册</a>
+      {% endif %}
+      <a class="btn_ghost" href="{{ url_for('partner_new_developer', kind='team') }}">创建团队</a>
+      {% if has_approved_individual %}
+      <a class="btn_primary" href="{{ url_for('partner_new_app') }}">+ 创建新产品</a>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if my_invites %}
+  <div class="panel invite_panel">
+    <h2>团队邀请</h2>
+    {% for inv in my_invites %}
+    <div class="invite_row">
+      <span>「{{ inv.name }}」邀请你加入团队</span>
+      <span class="hint">发起人：{{ inv.owner_nick }}</span>
+      <form method="post" action="{{ url_for('partner_team_invite_action', did=inv.developer_id, mid=inv.id, action='accept') }}" class="inline_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button type="submit" class="btn_primary">接受</button>
+      </form>
+      <form method="post" action="{{ url_for('partner_team_invite_action', did=inv.developer_id, mid=inv.id, action='reject') }}" class="inline_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button type="submit" class="btn_ghost">拒绝</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  <div class="panel dev_panel">
+    <h2>开发者身份</h2>
+    {% if developers %}
+    <div class="dev_list">
+      {% for d in developers %}
+      <div class="dev_row">
+        <span class="status_pill">{{ '个人' if d.kind == 'individual' else '团队' }}</span>
+        <strong>{{ d.name }}</strong>
+        <span class="st_pill st_{{ d.status }}">{{ status_labels.get(d.status, d.status) }}</span>
+        {% if d.oj_id %}<span class="hint mono">YQZXOJ: {{ d.oj_id }}</span>{% endif %}
+        {% if d.status == 'rejected' and d.review_note %}<span class="hint error">{{ d.review_note }}</span>{% endif %}
+        {% if d.kind == 'team' %}
+        <span class="hint">成员：{{ team_infos.get(d.id, {}).get('accepted_count', 0) }} 人已接受</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="hint">还没有开发者身份。可以先注册个人开发者，或创建一个团队。</p>
+    {% endif %}
+    {% if pending_individual %}
+    <p class="hint">个人开发者注册申请审核中，通过后即可创建应用。</p>
+    {% endif %}
+  </div>
+
+  <div class="dashboard_grid">
+    <div class="apps_panel">
+      <h2>您的应用</h2>
+      {% if apps %}
+      <div class="app_list">
+        {% for g in apps %}
+        <a class="app_row" href="{{ url_for('partner_app_overview', gid=g.id) }}">
+          <img src="{{ url_for('game_art', gid=g.id, kind='capsule') }}" alt="">
+          <div class="app_row_info">
+            <div class="app_row_name">{{ g.name }}</div>
+            <div class="app_row_meta">AppID {{ g.id }} · {{ g.kind_label }} ·
+              <span class="st_pill st_{{ g.status }}">{{ {'draft': '草稿', 'pending': '审核中', 'approved': '已上架', 'rejected': '未通过', 'offline': '已下架'}.get(g.status, g.status or '已上架') }}</span>
+            </div>
+          </div>
+          <div class="app_row_arrow">›</div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty_panel">
+        <p>您还没有任何应用。</p>
+        {% if has_approved_individual %}
+        <a class="btn_primary" href="{{ url_for('partner_new_app') }}">创建第一个应用</a>
+        {% else %}
+        <p class="hint">需要已通过审核的开发者身份才能创建应用。</p>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <div class="news_panel">
+      <h2>YQZXHUB NEXT 新闻</h2>
+      {% for d, t, b in news %}
+      <div class="news_item">
+        <div class="news_date">{{ d }}</div>
+        <div class="news_title">{{ t }}</div>
+        <div class="news_body">{{ b }}</div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

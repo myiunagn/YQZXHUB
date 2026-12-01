@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 180" width="460" height="180">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2a2a"/><stop offset="1" stop-color="#111"/>
+    </linearGradient>
+  </defs>
+  <rect width="460" height="180" rx="10" fill="url(#g)"/>
+  <text x="230" y="92" text-anchor="middle" font-family="'Microsoft YaHei',Arial" font-size="48" font-weight="800" fill="#f2f2f2" letter-spacing="3">游戏名称</text>
+  <text x="230" y="126" text-anchor="middle" font-family="Arial" font-size="15" fill="#9a9a9a" letter-spacing="6">GAME TITLE</text>
+  <rect x="8" y="8" width="52" height="24" rx="8" fill="#fff"/>
+  <text x="34" y="25" text-anchor="middle" font-family="'Microsoft YaHei',Arial" font-size="13" font-weight="700" fill="#111">示例</text>
+</svg>

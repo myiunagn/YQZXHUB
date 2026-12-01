@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" width="640" height="360">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3c3c3c"/><stop offset="1" stop-color="#121212"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#g)"/>
+  <circle cx="320" cy="180" r="52" fill="#fff" fill-opacity=".16" stroke="#fff" stroke-opacity=".5" stroke-width="3"/>
+  <path d="M306 158l40 22-40 22z" fill="#fff" fill-opacity=".9"/>
+  <text x="320" y="286" text-anchor="middle" font-family="'Microsoft YaHei',Arial" font-size="18" fill="#cfcfcf">宣传视频封面（截取精彩画面）</text>
+  <rect x="8" y="8" width="52" height="24" rx="8" fill="#fff"/>
+  <text x="34" y="25" text-anchor="middle" font-family="'Microsoft YaHei',Arial" font-size="13" font-weight="700" fill="#111">示例</text>
+  <text x="632" y="350" text-anchor="end" font-family="Arial" font-size="12" fill="#cfcfcf">MP4 / WebM · ≤32MB</text>
+</svg>

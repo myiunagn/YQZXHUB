@@ -1,0 +1,23 @@
+<aside class="app_sidebar">
+  <div class="app_sidebar_head">
+    <div class="app_sidebar_name">{{ game.name }}</div>
+    <div class="app_sidebar_id">AppID: {{ game.id }} ·
+      <span class="st_pill st_{{ game.status }}">{{ {'draft': '草稿', 'pending': '审核中', 'approved': '已上架', 'rejected': '未通过', 'offline': '已下架'}.get(game.status, game.status or '已上架') }}</span>
+    </div>
+  </div>
+  <nav class="app_sidebar_nav">
+    <a href="{{ url_for('partner_app_overview', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_overview' %}active{% endif %}">概览</a>
+    <a href="{{ url_for('partner_app_store', gid=game.id) }}" class="{% if request.endpoint in ('partner_app_store', 'partner_app_logo', 'partner_app_media') %}active{% endif %}">商店页面</a>
+    <a href="{{ url_for('partner_app_analytics', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_analytics' %}active{% endif %}">数据看板</a>
+    <a href="{{ url_for('partner_app_reviews', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_reviews' %}active{% endif %}">评测与反馈</a>
+    <a href="{{ url_for('partner_app_promotion', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_promotion' %}active{% endif %}">推广</a>
+    <a href="{{ url_for('partner_app_announcements', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_announcements' %}active{% endif %}">公告运营</a>
+    <a href="{{ url_for('partner_app_reports', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_reports' %}active{% endif %}">销售报告</a>
+    <a href="{{ url_for('partner_app_builds', gid=game.id) }}" class="{% if request.endpoint in ('partner_app_builds', 'partner_build_download', 'partner_app_settings') %}active{% endif %}">版本管理</a>
+    <a href="{{ url_for('partner_app_sdk', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_sdk' %}active{% endif %}">yqzxhubwork</a>
+  </nav>
+  <div class="app_sidebar_foot">
+    <a href="{{ url_for('game_page', gid=game.id) }}" target="_blank">在商店中查看 ↗</a>
+    <a href="{{ url_for('partner_dashboard') }}">← 返回仪表盘</a>
+  </div>
+</aside>

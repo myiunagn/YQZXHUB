@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% from "macros.html" import price_block, cart_form, wish_btn with context %}
+{% set is_own = g.user and g.user['id'] == owner['id'] %}
+{% block title %}愿望单 - {{ owner['nickname'] }} - YQZXHUB NEXT{% endblock %}
+{% block body_class %}wishlist_page{% endblock %}
+{% block content %}
+<div class="page_header">
+  <h1>{% if is_own %}我的愿望单{% else %}{{ owner['nickname'] }} 的愿望单{% endif %}</h1>
+  {% if items %}<p>共 {{ items|length }} 款游戏</p>{% endif %}
+</div>
+<div class="wishlist_container">
+  {% if items %}
+  <div class="wishlist_sort">
+    <span>排序：</span>
+    <select onchange="location.href='?sort='+this.value">
+      <option value="added" {% if sort == 'added' %}selected{% endif %}>添加时间</option>
+      <option value="price" {% if sort == 'price' %}selected{% endif %}>点数</option>
+      <option value="discount" {% if sort == 'discount' %}selected{% endif %}>折扣</option>
+      <option value="name" {% if sort == 'name' %}selected{% endif %}>名称</option>
+    </select>
+  </div>
+  <div class="wishlist_grid">
+    {% for g in items %}
+    <div class="wishlist_item">
+      <a href="{{ url_for('game_page', gid=g.id) }}">
+        <img src="{{ url_for('game_art', gid=g.id, kind='header') }}" alt="{{ g.name }}">
+      </a>
+      <div class="wishlist_info">
+        <h3><a href="{{ url_for('game_page', gid=g.id) }}">{{ g.name }}</a></h3>
+        <div class="wishlist_meta">
+          <span>{{ g.release_text }}</span>
+          <span class="review_{{ g.review_class }}">{{ g.review_text }}</span>
+        </div>
+        <div class="wishlist_actions">
+          {{ price_block(g) }}
+          <div class="wishlist_btns">
+            {{ cart_form(g, '添加至购物车', 'wishlist') }}
+            {% if is_own %}{{ wish_btn(g) }}{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty_state">
+    <p>{% if is_own %}你的愿望单是空的。{% else %}该用户的愿望单是空的。{% endif %}</p>
+    {% if is_own %}<a href="{{ url_for('index') }}" class="btn_blue">浏览商店</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

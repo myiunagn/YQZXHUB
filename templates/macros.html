@@ -1,0 +1,56 @@
+{% macro price_block(game, size='') -%}
+{% if game.coming_soon %}<div class="price_block soon {{ size }}"><div class="prices"><div class="final">即将推出</div></div></div>
+{% else %}<div class="price_block {{ size }}"><div class="prices"><div class="final">免费</div></div></div>{% endif %}
+{%- endmacro %}
+
+{% macro os_icons(game) -%}
+<span class="platforms">{% for o in game.os_list %}<span class="platform_img {{ o }}" title="{{ {'win':'Windows','mac':'macOS','linux':'Linux'}[o] }}"></span>{% endfor %}</span>
+{%- endmacro %}
+
+{% macro capsule(game, kind='header') -%}
+<a class="capsule" href="{{ url_for('game_page', gid=game.id) }}" data-hover="{{ game.id }}">
+  <img src="{{ url_for('game_art', gid=game.id, kind=kind) }}" alt="{{ game.name }}" loading="lazy">
+  <div class="capsule_price">{{ price_block(game) }}</div>
+</a>
+{%- endmacro %}
+
+{% macro hover_card(game) -%}
+<div class="game_hover_data" id="hover_{{ game.id }}" hidden>
+  <h4>{{ game.name }}</h4>
+  <div class="hover_release">发行于：{{ game.release_text }}</div>
+  <img src="{{ url_for('game_art', gid=game.id, kind='shot', n=1) }}" alt="" loading="lazy">
+  <div class="hover_review">总体用户评测：<br><span class="review_{{ game.review_class }}">{{ game.review_text }}</span>{% if game.review_total >= 10 %} <span class="dim">({{ '{:,}'.format(game.review_total) }} 篇评测)</span>{% endif %}</div>
+  <div class="hover_tags_label">用户标签：</div>
+  <div class="hover_tags">{% for t in game.tags_list %}<span>{{ t }}</span>{% endfor %}</div>
+</div>
+{%- endmacro %}
+
+{% macro wish_btn(game) -%}
+<button type="button" class="btn_grey wish_toggle {% if game.id in wished %}active{% endif %}" data-gid="{{ game.id }}">
+  <span class="on">✔ 已在愿望单中</span><span class="off">添加至您的愿望单</span>
+</button>
+{%- endmacro %}
+
+{% macro cart_form(game, label='添加至购物车', go='') -%}
+{% if game.id in owned %}
+  <a class="btn_green" href="{{ url_for('library', game=game.id) }}">在库中</a>
+{% elif game.coming_soon %}
+  <span class="btn_disabled">即将推出</span>
+{% else %}
+  <form method="post" action="{{ url_for('add_free', gid=game.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_green">{{ '获取软件' if game.product_type == 'software' else '添加到库' }}</button></form>
+{% endif %}
+{%- endmacro %}
+
+{# 带头像框的头像。默认按身份显示：管理员紫色框、开发者蓝色框，管理员优先；用户可在个人主页修改。
+   边框图按透明内孔精确缩放，内孔刚好与头像等大（admin: 120.1%×121.9%，dev: 109.4%×112.5%）。
+   点数商店边框用描边环显示。 #}
+{% macro user_avatar(user, src, extra='') -%}
+{% set f = frame_of(user) if frame_of is defined else '' %}
+{% set key = frame_css_key(f) if frame_css_key is defined else '' %}
+{% set hue = frame_hue(user) if (frame_hue is defined and key == 'item') else none %}
+{% set token_frame = equipped_token(user, 'txk') if equipped_token is defined else none %}
+<span class="avwrap{% if extra %} {{ extra }}{% endif %}{% if key and not token_frame %} f_{{ key }}{% endif %}{% if token_frame %} has_token_frame{% endif %}"{% if hue is not none and not token_frame %} data-frame-hue="{{ hue }}"{% endif %}>
+  <img src="{{ src }}" alt=""{% if hue is not none and not token_frame %} style="box-shadow:0 0 0 2px hsl({{ hue }},85%,62%)"{% endif %}>
+  {% if token_frame %}<img class="token_frame_overlay" src="{{ token_frame.url }}" alt="">{% endif %}
+</span>
+{%- endmacro %}

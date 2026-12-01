@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}{{ topic.title }} - 社区 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="thread_page">
+  <p class="topic_meta"><a href="{{ url_for('community', section='discuss', gid=topic.game_id) }}">返回讨论</a></p>
+  <h1>{{ topic.title }}</h1>
+  <p class="topic_meta">{{ topic.nickname }} · {{ topic.gname or '全站' }} · {{ topic.created_at[:16] }}</p>
+  <article class="thread_body">{{ topic.body }}</article>
+  <h2>回复</h2>
+  {% for p in posts %}
+  <article class="thread_post">
+    <div class="topic_meta">{{ p.nickname }} · {{ p.created_at[:16] }}</div>
+    <p>{{ p.body }}</p>
+  </article>
+  {% else %}<p>还没有回复。</p>{% endfor %}
+  {% if g.user %}
+  <form class="community_form" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <textarea name="body" rows="4" placeholder="回复这个话题" required></textarea>
+    <button class="btn_blue" type="submit">发送回复</button>
+  </form>
+  {% else %}
+  <p><a href="{{ url_for('login', next=request.path) }}">登录</a>后可以回复。</p>
+  {% endif %}
+</div>
+{% endblock %}

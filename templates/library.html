@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% block title %}库 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}library_page{% endblock %}
+{% block store_nav %}{% endblock %}
+{% block content %}
+<div class="lib_shell">
+  <aside class="lib_shelf">
+    <form class="lib_search" method="get" action="{{ url_for('library') }}">
+      <input type="search" name="q" value="{{ q }}" placeholder="搜索库" id="lib_filter" autocomplete="off">
+      <input type="hidden" name="sort" value="{{ sort }}">
+    </form>
+    <div class="lib_sort">
+      <a href="{{ url_for('library', sort='recent', q=q) }}" class="{% if sort=='recent' %}on{% endif %}">最近</a>
+      <a href="{{ url_for('library', sort='name', q=q) }}" class="{% if sort=='name' %}on{% endif %}">名称</a>
+      <a href="{{ url_for('library', sort='hours', q=q) }}" class="{% if sort=='hours' %}on{% endif %}">时长</a>
+    </div>
+    <a class="lib_home {% if not selected %}on{% endif %}" href="{{ url_for('library', sort=sort, q=q) }}">主页</a>
+    <div class="lib_list" id="lib_list">
+      {% for item in games %}
+      <a class="lib_row {% if selected and selected.id == item.id %}on{% endif %}" href="{{ url_for('library', game=item.id, sort=sort, q=q) }}" data-name="{{ item.name|lower }}">
+        <img src="{{ url_for('game_art', gid=item.id, kind='header') }}" alt="">
+        <span>
+          <strong>{{ item.name }}</strong>
+          <em>{% if item.installed %}已安装{% else %}未安装{% endif %} · {{ '%.1f'|format(item.playtime_min / 60.0) }} 小时</em>
+        </span>
+      </a>
+      {% else %}
+      <p class="lib_empty">库是空的。到商店获取作品后会出现在这里。</p>
+      {% endfor %}
+    </div>
+  </aside>
+  <section class="lib_main">
+    {% if selected %}
+    <div class="lib_hero" style="background-image:url('{{ url_for('game_art', gid=selected.id, kind='header') }}')">
+      <div class="lib_hero_shade">
+        <h1>{{ selected.name }}</h1>
+        <p>{{ selected.short_desc }}</p>
+        <div class="lib_meta">
+          <span>{{ '%.1f'|format(selected.playtime_min / 60.0) }} 小时</span>
+          <span>{% if selected.last_played %}最近玩过 {{ selected.last_played[:16] }}{% else %}还没玩过{% endif %}</span>
+          <span>{{ selected.kind_label }}</span>
+        </div>
+        <div class="lib_actions">
+          {% if selected.installed %}
+          <form method="post" action="{{ url_for('library_action', gid=selected.id, action='play') }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn_green lib_play">开始游戏</button>
+          </form>
+          <form method="post" action="{{ url_for('library_action', gid=selected.id, action='uninstall') }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn_grey">卸载</button>
+          </form>
+          {% else %}
+          <form method="post" action="{{ url_for('library_action', gid=selected.id, action='install') }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn_green lib_play">安装</button>
+          </form>
+          {% endif %}
+          {% if selected.build_id %}<a class="btn_blue" href="{{ url_for('library_download', gid=selected.id) }}">下载构建</a>{% endif %}
+          <a class="btn_grey" href="{{ url_for('game_page', gid=selected.id) }}">商店页面</a>
+        </div>
+      </div>
+    </div>
+    {% elif games %}
+    <div class="lib_home_view">
+      <h2>最近</h2>
+      <div class="lib_recent">
+        {% for item in (recent or games[:8]) %}
+        <a class="lib_card" href="{{ url_for('library', game=item.id, sort=sort, q=q) }}">
+          <img src="{{ url_for('game_art', gid=item.id, kind='header') }}" alt="">
+          <span>{{ item.name }}</span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="lib_home_view">
+      <h2>库是空的</h2>
+      <p>获取游戏或软件之后，会按最近游玩排在左侧。</p>
+      <a class="btn_blue" href="{{ url_for('index') }}">前往商店</a>
+    </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var input = document.getElementById('lib_filter');
+  if (!input) return;
+  input.addEventListener('input', function () {
+    var q = input.value.toLowerCase();
+    var rows = document.querySelectorAll('.lib_row');
+    for (var i = 0; i < rows.length; i++) {
+      rows[i].style.display = !q || rows[i].getAttribute('data-name').indexOf(q) !== -1 ? '' : 'none';
+    }
+  });
+})();
+</script>
+{% endblock %}

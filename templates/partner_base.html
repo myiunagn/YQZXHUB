@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>{% block title %}YQZXHUB NEXT 门户 - YQZXHUB NEXT{% endblock %}</title>
+<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/icon.ico') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/partner.css') }}?v=19">
+<!--[if IE]><link rel="stylesheet" href="{{ url_for('static', filename='css/partner.ie.css') }}?v=8"><![endif]-->
+{% block head %}{% endblock %}
+</head>
+<body class="partner">
+<header id="partner_header">
+  <div class="partner_header_inner">
+    <a class="partner_logo" href="{{ url_for('partner_dashboard') }}"><img src="{{ url_for('static', filename='images/logo-48.png') }}" alt="YQZXHUB" class="brand_icon"><span>YQZXHUB NEXT</span></a>
+    <nav class="partner_nav">
+      <a href="{{ url_for('partner_dashboard') }}" class="{% if request.endpoint == 'partner_dashboard' %}active{% endif %}">仪表盘</a>
+      <a href="{{ url_for('partner_team') }}" class="{% if request.endpoint in ('partner_team', 'partner_new_developer', 'partner_team_invite_member', 'partner_team_invite_action') %}active{% endif %}">团队管理</a>
+      <a href="{{ url_for('partner_shop_items') }}" class="{% if request.endpoint in ('partner_shop_items', 'partner_shop_item_delete') %}active{% endif %}">点数物品</a>
+      <a href="{{ url_for('partner_docs') }}" class="{% if request.endpoint == 'partner_docs' %}active{% endif %}">文档</a>
+      <a href="{{ url_for('partner_support') }}" class="{% if request.endpoint == 'partner_support' %}active{% endif %}">支持</a>
+    </nav>
+    <div class="partner_account">
+      <a class="store_link" href="{{ url_for('index') }}">商店</a>
+      <span class="who">{{ g.user['nickname'] }}</span>
+      <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="logout_btn" type="submit">注销</button></form>
+    </div>
+  </div>
+</header>
+
+<div id="partner_flash">
+{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}
+  <div class="flash flash_{{ cat }}">{{ m }}</div>
+{% endfor %}{% endwith %}
+</div>
+
+<main id="partner_main">{% block content %}{% endblock %}</main>
+</body>
+</html>

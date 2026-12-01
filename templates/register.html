@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}注册 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}login_register_page{% endblock %}
+{% block content %}
+<div class="login_container">
+  <h1>注册 YQZXHUB NEXT 账户</h1>
+  <form method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <input type="text" name="username" placeholder="账户名称(3-32字)" value="{{ username }}" required autofocus>
+    <input type="password" name="password" placeholder="密码(至少6位)" required>
+    <input type="password" name="password2" placeholder="确认密码" required>
+    <label><input type="checkbox" name="agree" required>我同意 YQZXHUB NEXT 用户协议和隐私政策</label>
+    <button type="submit" class="btn_blue">注册</button>
+  </form>
+  <p>已有账户？<a href="{{ url_for('login') }}">登录</a></p>
+</div>
+{% endblock %}

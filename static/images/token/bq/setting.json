@@ -1,0 +1,26 @@
+{
+  "_comment": "表情清单。file 为同目录下的图片文件；price 为点数价格，0 表示免费。新增表情只需放入图片并在这里加一条。",
+  "items": [
+    {
+      "id": "bq_1",
+      "file": "bq_1.png",
+      "name": "微笑",
+      "description": "一个温和的笑脸。免费表情，所有账号都可以直接使用。",
+      "price": 0
+    },
+    {
+      "id": "bq_2",
+      "file": "bq_2.png",
+      "name": "思考",
+      "description": "蓝色思考表情，用在评测里恰到好处。",
+      "price": 150
+    },
+    {
+      "id": "bq_3",
+      "file": "bq_3.png",
+      "name": "赞",
+      "description": "绿色点赞表情，给好评画重点。",
+      "price": 300
+    }
+  ]
+}

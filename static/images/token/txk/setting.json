@@ -1,0 +1,26 @@
+{
+  "_comment": "头像框清单。file 为同目录下的透明 PNG 环形图片，会叠加在头像外圈；price 为点数价格，0 表示免费。新增头像框只需放入图片并在这里加一条。",
+  "items": [
+    {
+      "id": "txk_1",
+      "file": "txk_1.png",
+      "name": "银环",
+      "description": "简洁的银色圆环。免费头像框，所有账号都可以直接使用。",
+      "price": 0
+    },
+    {
+      "id": "txk_2",
+      "file": "txk_2.png",
+      "name": "金环",
+      "description": "暖金色圆环，让头像更醒目。",
+      "price": 400
+    },
+    {
+      "id": "txk_3",
+      "file": "txk_3.png",
+      "name": "墨环",
+      "description": "深灰蓝圆环，低调内敛。",
+      "price": 700
+    }
+  ]
+}

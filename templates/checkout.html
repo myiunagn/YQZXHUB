@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}结账 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}checkout_page{% endblock %}
+{% block content %}
+<div class="page_header"><h1>结账</h1></div>
+<div class="checkout_container">
+  <div class="checkout_items">
+    <h2>订单摘要</h2>
+    {% for item in items %}
+    <div class="checkout_item">
+      <span>{{ item.name }}</span>
+      <span>{{ fmt_price(item.final_cents) }}</span>
+    </div>
+    {% endfor %}
+    <div class="checkout_total">
+      <span>所需点数</span>
+      <span>{{ fmt_price(total) }}</span>
+    </div>
+  </div>
+
+  <div class="checkout_form">
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <fieldset>
+        <legend>确认订单</legend>
+        <p>当前点数 <strong>{{ '{:,}'.format(g.user.wallet_cents) }} 点</strong>，本单需要 <strong>{{ fmt_price(total) }}</strong>。</p>
+        {% if g.user.wallet_cents < total %}
+        <p class="error">点数不足。<a href="{{ url_for('wallet') }}">去每日签到拿 100 点</a></p>
+        {% else %}
+        <label><input type="checkbox" name="agree" required>我同意 YQZXHUB NEXT 用户协议和隐私政策</label>
+        <button type="submit" class="btn_green">购买</button>
+        {% endif %}
+        <a href="{{ url_for('cart') }}" class="btn_grey">返回购物车</a>
+      </fieldset>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,47 @@
+{
+  "_comment": "全站页面背景清单（商店、库、聊天等所有界面）。file 为同名目录下的图片文件；price 为点数价格，0 表示免费。新增背景只需放入图片并在这里加一条。",
+  "backgrounds": [
+    {
+      "id": "bg_1",
+      "file": "bg_1.jpg",
+      "name": "雪原晨光",
+      "description": "永夜结束后的第一缕光。免费背景，所有账号都可以直接使用。",
+      "price": 0
+    },
+    {
+      "id": "bg_2",
+      "file": "bg_2.jpg",
+      "name": "港湾夜色",
+      "description": "码头与一排暖灯，适合长时间浏览商店。免费背景。",
+      "price": 0
+    },
+    {
+      "id": "bg_3",
+      "file": "bg_3.jpg",
+      "name": "锈色轨道",
+      "description": "废弃铁路上的黄昏，车队出发前的最后一眼。",
+      "price": 300
+    },
+    {
+      "id": "bg_4",
+      "file": "bg_4.jpg",
+      "name": "纸上星图",
+      "description": "把星空折进笔记本，每一页都是一段航线。",
+      "price": 600
+    },
+    {
+      "id": "bg_5",
+      "file": "bg_5.jpg",
+      "name": "雾港微光",
+      "description": "雾里只看得到灯，靠岸之前先决定要不要相信那个声音。",
+      "price": 1000
+    },
+    {
+      "id": "bg_6",
+      "file": "bg_6.jpg",
+      "name": "青田暮色",
+      "description": "收成季的乡道被晚霞铺满，安静的收尾。",
+      "price": 1500
+    }
+  ]
+}

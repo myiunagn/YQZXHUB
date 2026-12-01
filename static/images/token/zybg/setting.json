@@ -1,0 +1,26 @@
+{
+  "_comment": "个人主页背景清单。file 为同目录下的图片文件，铺在个人主页顶部；price 为点数价格，0 表示免费。新增背景只需放入图片并在这里加一条。",
+  "items": [
+    {
+      "id": "zybg_1",
+      "file": "zybg_1.png",
+      "name": "雾岭",
+      "description": "灰蓝色的远山雾气。免费背景，所有账号都可以直接使用。",
+      "price": 0
+    },
+    {
+      "id": "zybg_2",
+      "file": "zybg_2.png",
+      "name": "沙丘",
+      "description": "低饱和的沙色丘陵，暖而克制。",
+      "price": 500
+    },
+    {
+      "id": "zybg_3",
+      "file": "zybg_3.png",
+      "name": "极夜",
+      "description": "深蓝近黑的夜色，适合安静的个人主页。",
+      "price": 900
+    }
+  ]
+}

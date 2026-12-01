@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "macros.html" import capsule, price_block with context %}
+{% block title %}购物车 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}cart_page{% endblock %}
+{% block content %}
+<div class="page_header"><h1>购物车</h1></div>
+<div class="cart_page_content">
+  {% if items %}
+  <div class="cart_items">
+    <h2>购物车内有 {{ items|length }} 件商品</h2>
+    {% for item in items %}
+    <div class="cart_item">
+      <img src="{{ url_for('game_art', gid=item.id, kind='capsule') }}" alt="">
+      <div class="item_info">
+        <h3><a href="{{ url_for('game_page', gid=item.id) }}">{{ item.name }}</a></h3>
+        <p>{{ item.developer }}</p>
+      </div>
+      <div class="item_price">{{ price_block(item) }}</div>
+      <form method="post" action="{{ url_for('cart_remove', gid=item.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <button type="submit" class="btn_remove">移除</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  <div class="cart_summary">
+    <div class="summary_box">
+      <div class="summary_line"><span>小计：</span><span>{{ fmt_price(total + saved) }}</span></div>
+      {% if saved %}<div class="summary_line discount"><span>折扣：</span><span>-{{ fmt_price(saved) }}</span></div>{% endif %}
+      <div class="summary_line total"><span>总计：</span><span>{{ fmt_price(total) }}</span></div>
+      <form method="post" action="{{ url_for('cart_clear') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_grey">清空购物车</button></form>
+      <a href="{{ url_for('checkout') }}" class="btn_green">继续结账</a>
+      <a href="{{ url_for('index') }}" class="btn_grey">继续购物</a>
+    </div>
+  </div>
+  {% else %}
+  <div class="empty_state">
+    <p>购物车是空的。</p>
+    <a href="{{ url_for('index') }}" class="btn_blue">开始浏览商店</a>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

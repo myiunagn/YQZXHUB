@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+{% from "macros.html" import user_avatar with context %}
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token }}">
+<title>{% block title %}欢迎来到 YQZXHUB NEXT{% endblock %}</title>
+<link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/icon.ico') }}">
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='images/favicon-32.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=23">
+<!--[if IE]><link rel="stylesheet" href="{{ url_for('static', filename='css/store.ie.css') }}?v=18"><![endif]-->
+{% block head %}{% endblock %}
+</head>
+<body class="{% block body_class %}store{% endblock %}{% if page_bg %} page_bg{% endif %}{% if session.get('client_embed') %} client_embed{% endif %}"{% if page_bg %} style="background-image:linear-gradient(180deg, rgba(8, 8, 8, .82), rgba(8, 8, 8, .94)), url('{{ page_bg.url }}'); background-position:center top; background-size:cover; background-repeat:no-repeat; background-attachment:fixed;"{% endif %}>
+<div id="global_header">
+  <div class="content">
+    <a class="logo" href="{{ url_for('index') }}">
+      <img class="logo_img" src="{{ url_for('static', filename='images/logo-48.png') }}" alt="YQZXHUB">
+      <span>YQZXHUB <b>NEXT</b></span>
+    </a>
+    <nav class="supernav">
+      <a href="{{ url_for('index') }}" class="{% if request.endpoint in ('index','game_page','search','cart','wishlist','checkout') %}active{% endif %}">商店</a>
+      <a href="{{ url_for('community') }}" class="{% if request.endpoint == 'community' %}active{% endif %}">社区</a>
+      {% if g.user %}<a href="{{ url_for('library') }}" class="{% if request.endpoint == 'library' %}active{% endif %}">库</a>
+      <a href="{{ url_for('friends_page') }}" class="{% if request.endpoint == 'friends_page' %}active{% endif %}">好友{% if friend_requests_pending %}<span class="nav_badge">{{ friend_requests_pending }}</span>{% endif %}</a>
+      <a href="{{ url_for('chat') }}" class="{% if request.endpoint == 'chat' %}active{% endif %}">聊天</a>{% endif %}
+      <a href="{{ url_for('about') }}" class="{% if request.endpoint == 'about' %}active{% endif %}">关于</a>
+      <a href="{{ url_for('support') }}" class="{% if request.endpoint == 'support' %}active{% endif %}">客服</a>
+    </nav>
+    <div id="global_actions">
+      <a class="install_btn" href="{{ url_for('client_download') }}"><svg width="14" height="14" viewBox="0 0 16 16"><path d="M7 1h2v8l3-3 1.4 1.4L8 12.8 2.6 7.4 4 6l3 3z M2 14h12v2H2z" fill="currentColor"/></svg>安装 YQZXHUB NEXT</a>
+      {% if g.user %}
+        <div class="account_menu dropdown">
+          <button class="dropdown_trigger" type="button">{{ user_avatar(g.user, url_for('avatar', uid=g.user['id']), 'av_nav') }} {{ g.user['nickname'] }} <span class="wallet">{{ fmt_price(g.user['wallet_cents']) if g.user['wallet_cents'] else '0 点' }}</span> ▾</button>
+          <div class="dropdown_menu right">
+            <a href="{{ url_for('profile', username=g.user['username']) }}">查看我的个人资料</a>
+            <a href="{{ url_for('points_shop') }}">点数商店</a>
+            <a href="{{ url_for('wallet') }}">点数余额：<b>{{ fmt_price(g.user['wallet_cents']) if g.user['wallet_cents'] else '0 点' }}</b></a>
+            <a href="{{ url_for('edit_profile') }}">编辑个人资料</a>
+            {% if g.user['is_admin'] %}<a href="{{ url_for('admin_dashboard') }}">管理控制台</a>{% endif %}
+            <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button>注销：<span>{{ g.user['username'] }}</span></button></form>
+          </div>
+        </div>
+      {% else %}
+        <a class="global_action_link" href="{{ url_for('login', next=request.full_path) }}">登录</a>
+        <span class="sep">|</span>
+        <a class="global_action_link" href="{{ url_for('register') }}">注册</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% block store_nav %}
+<div id="store_nav_area">
+  <div class="store_nav">
+    <div class="tab dropdown"><span class="dropdown_trigger">浏览 ▾</span>
+      <div class="dropdown_menu nav_flyout">
+        <div class="col"><h5>推荐</h5>
+          <a href="{{ url_for('search', sort='relevance') }}">热销商品</a>
+          <a href="{{ url_for('search', sort='released') }}">新品</a>
+          <a href="{{ url_for('search', specials=1) }}">特别优惠</a>
+          <a href="{{ url_for('search', kind='game') }}">游戏</a>
+          <a href="{{ url_for('search', kind='software') }}">软件</a>
+          <a href="{{ url_for('search', sort='reviews') }}">好评游戏</a></div>
+        <div class="col"><h5>按类型浏览</h5>
+          {% for t in nav_tags %}<a href="{{ url_for('search', tags=t) }}">{{ t }}</a>{% endfor %}</div>
+      </div>
+    </div>
+    <div class="tab dropdown"><span class="dropdown_trigger">推荐 ▾</span>
+      <div class="dropdown_menu"><a href="{{ url_for('index') }}#home_tabs">新品与热门</a><a href="{{ url_for('index') }}#specials">折扣与活动</a>{% if g.user %}<a href="{{ url_for('index') }}#recommended">为你推荐</a>{% endif %}</div>
+    </div>
+    <div class="tab dropdown"><span class="dropdown_trigger">类别 ▾</span>
+      <div class="dropdown_menu nav_flyout narrow"><div class="col grid">{% for t in nav_tags %}<a href="{{ url_for('search', tags=t) }}">{{ t }}</a>{% endfor %}</div></div>
+    </div>
+    <a class="tab" href="{{ url_for('search', sort='released') }}">新品</a>
+    <a class="tab" href="{{ url_for('search', specials=1) }}">特别栏目</a>
+    <a class="tab {% if request.endpoint in ('points_shop','wallet') %}active{% endif %}" href="{{ url_for('points_shop') }}">点数商店</a>
+    <form class="searchbox" action="{{ url_for('search') }}" method="get" autocomplete="off">
+      <input id="store_nav_search_term" name="term" placeholder="搜索商店" value="{{ request.args.get('term','') if request.endpoint == 'search' else '' }}">
+      <button aria-label="搜索"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="6.5" cy="6.5" r="5" stroke="#fff" stroke-width="2" fill="none"/><path d="M10.5 10.5L15 15" stroke="#fff" stroke-width="2"/></svg></button>
+      <div id="search_suggestions" class="search_suggestions"></div>
+    </form>
+    <div class="cart_status">
+      {% if g.user %}<a class="wishlist_link" href="{{ url_for('wishlist') }}">愿望单 ({{ wished|length }})</a>{% endif %}
+      {% if cart_count %}<a class="cart_link" href="{{ url_for('cart') }}">购物车 ({{ cart_count }})</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+<div id="flash_area">
+{% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}
+  <div class="flash flash_{{ cat }}">{{ m }}{% if cat == 'cart' %} <a href="{{ url_for('cart') }}">查看购物车 ›</a>{% endif %}<button class="flash_close" type="button">×</button></div>
+{% endfor %}{% endwith %}
+</div>
+
+<main id="page">{% block content %}{% endblock %}</main>
+
+<footer id="footer">
+  <div class="footer_content">
+    <div class="footer_top">
+      <div class="footer_logo"><img class="footer_logo_img" src="{{ url_for('static', filename='images/logo-48.png') }}" alt=""><span class="logo_text">YQZXHUB</span><span class="logo_box">NEXT</span></div>
+      <div class="footer_text">
+        <p>© 2026 YQZXHUB NEXT。YOUR RESOURCE. YOUR HUB.</p>
+      </div>
+      <div class="footer_links">
+        <div><h6>YQZXHUB NEXT</h6><a href="{{ url_for('about') }}">关于 YQZXHUB NEXT</a><a href="{{ url_for('community') }}">社区</a><a href="{{ url_for('support') }}">客服</a><a href="{{ url_for('partner_dashboard') }}">开发者门户</a></div>
+        <div><h6>商店</h6><a href="{{ url_for('search') }}">全部作品</a><a href="{{ url_for('search', kind='software') }}">软件</a><a href="{{ url_for('points_shop') }}">点数商店</a></div>
+        <div><h6>账户</h6>{% if g.user %}<a href="{{ url_for('library') }}">我的库</a><a href="{{ url_for('wallet') }}">点数</a><a href="{{ url_for('wishlist') }}">愿望单</a>{% else %}<a href="{{ url_for('login') }}">登录</a><a href="{{ url_for('register') }}">注册</a>{% endif %}</div>
+      </div>
+    </div>
+  </div>
+</footer>
+{% if active_notices %}
+<div id="site_notices">
+  {% for n in active_notices %}
+  <div class="site_notice" data-notice-id="{{ n.id }}">
+    <section class="site_notice_box" role="dialog" aria-modal="true" aria-labelledby="notice_title_{{ n.id }}">
+      <header><span>网站通知</span><button type="button" class="site_notice_close" data-close aria-label="关闭">×</button></header>
+      <h2 id="notice_title_{{ n.id }}">{{ n.title }}</h2>
+      <div class="site_notice_body">{{ n.body }}</div>
+      <div class="site_notice_time">{{ n.created_at[:16] }}</div>
+      <div class="site_notice_footer"><button type="button" class="btn_blue" data-close>知道了</button></div>
+    </section>
+  </div>
+  {% endfor %}
+</div>
+<script>
+(function () {
+  var list = Array.prototype.slice.call(document.querySelectorAll('.site_notice'));
+  if (!list.length) return;
+  var idx = 0;
+  function show() { if (idx < list.length) list[idx].classList.add('on'); }
+  function markRead(id) {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    var token = meta ? meta.getAttribute('content') : '';
+    var xhr = window.XMLHttpRequest ? new XMLHttpRequest() : new ActiveXObject('Microsoft.XMLHTTP');
+    if (!xhr) return;
+    xhr.open('POST', '/notices/' + id + '/read', true);
+    if (token) xhr.setRequestHeader('X-CSRF-Token', token);
+    try { xhr.send(); } catch (e) {}
+  }
+  function close(node) {
+    var id = node.getAttribute('data-notice-id');
+    node.classList.remove('on');
+    markRead(id);
+    idx += 1;
+    show();
+  }
+  Array.prototype.forEach.call(list, function (node) {
+    Array.prototype.forEach.call(node.querySelectorAll('[data-close]'), function (btn) {
+      btn.addEventListener('click', function () { close(node); });
+    });
+  });
+  show();
+})();
+</script>
+{% endif %}
+<script src="{{ url_for('static', filename='js/store.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

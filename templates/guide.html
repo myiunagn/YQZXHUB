@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}{{ guide.title }} - 指南 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="thread_page">
+  <p class="topic_meta"><a href="{{ url_for('community', section='guides', gid=guide.game_id) }}">返回指南</a>
+    · <a href="{{ url_for('game_page', gid=guide.game_id) }}">{{ guide.gname }}</a></p>
+  <h1>{{ guide.title }}</h1>
+  <p class="topic_meta">{{ guide.nickname }} · {{ guide.created_at[:16] }}</p>
+  <article class="thread_body">{{ guide.body }}</article>
+</div>
+{% endblock %}

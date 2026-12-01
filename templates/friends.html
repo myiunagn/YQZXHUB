@@ -1,0 +1,107 @@
+{% extends "base.html" %}
+{% from "macros.html" import user_avatar with context %}
+{% block title %}好友 - YQZXHUB NEXT{% endblock %}
+{% block body_class %}profile_page friends_page{% endblock %}
+{% block content %}
+<div class="sp_header sp_header_compact">
+  <div class="sp_header_inner">
+    <div class="sp_identity">
+      <div class="sp_persona">好友</div>
+      <div class="sp_persona_sub">在这里添加好友、处理申请；聊天在「聊天」页进行。</div>
+    </div>
+    <div class="sp_head_stats">
+      <div><b>{{ friends|length }}</b><span>好友</span></div>
+      <div><b>{{ incoming|length }}</b><span>待处理</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="sp_layout">
+  <aside class="sp_side">
+    <section class="sp_box">
+      <div class="sp_box_title"><h2>我的好友 <span class="sp_count">{{ friends|length }}</span></h2><a class="sp_more" href="{{ url_for('chat') }}">打开聊天</a></div>
+      <div class="sp_box_body sp_friend_list">
+        {% for person in friends %}
+        <div class="sp_friend sp_friend_row">
+          {{ user_avatar(person, url_for('avatar', uid=person.id)) }}
+          <span class="sp_friend_meta">
+            <b>{{ person.nickname }}</b>
+            <i class="{% if person.playing %}play{% elif person.online %}on{% endif %}">{{ person.status_text }}</i>
+          </span>
+          <a class="sp_friend_chat" href="{{ url_for('chat', **{'with': person.id}) }}">聊天</a>
+        </div>
+        {% else %}
+        <p class="sp_empty">还没有好友。在右侧输入账户名发送好友申请。</p>
+        {% endfor %}
+      </div>
+    </section>
+  </aside>
+
+  <main class="sp_main">
+    <section class="sp_box">
+      <div class="sp_box_title"><h2>好友申请 <span class="sp_count">{{ incoming|length }}</span></h2></div>
+      <div class="sp_box_body">
+        {% for req in incoming %}
+        <div class="sp_request">
+          {{ user_avatar(req, url_for('avatar', uid=req.from_id)) }}
+          <div class="sp_request_main">
+            <b><a href="{{ url_for('profile', username=req.username) }}">{{ req.nickname }}</a></b>
+            <span>@{{ req.username }} · {{ req.created_at[:16] }}</span>
+            {% if req.message %}<p>{{ req.message }}</p>{% endif %}
+          </div>
+          <div class="sp_request_actions">
+            <form method="post" action="{{ url_for('friend_request_handle', rid=req.id, action='accept') }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" class="btn_green">同意</button>
+            </form>
+            <form method="post" action="{{ url_for('friend_request_handle', rid=req.id, action='reject') }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" class="btn_grey">拒绝</button>
+            </form>
+          </div>
+        </div>
+        {% else %}
+        <p class="sp_empty">没有待处理的好友申请。</p>
+        {% endfor %}
+      </div>
+    </section>
+
+    <section class="sp_box">
+      <div class="sp_box_title"><h2>添加好友</h2></div>
+      <div class="sp_box_body">
+        <form method="post" action="{{ url_for('friend_request_send') }}" class="sp_form">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <label>账户名称<input type="text" name="username" maxlength="32" placeholder="对方的账户名称" required autocomplete="off"></label>
+          <label>附言（可选）<input type="text" name="message" maxlength="200" placeholder="说点什么…" autocomplete="off"></label>
+          <div class="sp_form_actions">
+            <button type="submit" class="btn_blue">发送好友申请</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section class="sp_box">
+      <div class="sp_box_title"><h2>已发出的申请 <span class="sp_count">{{ outgoing|length }}</span></h2></div>
+      <div class="sp_box_body">
+        {% for req in outgoing %}
+        <div class="sp_request">
+          <div class="sp_request_main">
+            <b><a href="{{ url_for('profile', username=req.username) }}">{{ req.nickname }}</a></b>
+            <span>@{{ req.username }} · {{ req.created_at[:16] }} · 等待对方处理</span>
+            {% if req.message %}<p>{{ req.message }}</p>{% endif %}
+          </div>
+          <div class="sp_request_actions">
+            <form method="post" action="{{ url_for('friend_request_cancel', rid=req.id) }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <button type="submit" class="btn_grey">撤回</button>
+            </form>
+          </div>
+        </div>
+        {% else %}
+        <p class="sp_empty">没有待对方处理的申请。</p>
+        {% endfor %}
+      </div>
+    </section>
+  </main>
+</div>
+{% endblock %}

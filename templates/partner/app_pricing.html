@@ -1,0 +1,36 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 定价与折扣 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <h2>定价与折扣</h2>
+      <form method="post">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <div class="price_preview">
+          <div class="price_preview_label">当前商店售价</div>
+          <div class="price_preview_value">
+            {% if game.coming_soon %}<span class="muted">即将推出</span>
+            {% elif game.discount %}<span class="orig">{{ fmt_price(game.price_cents) }}</span> <span class="final">{{ fmt_price(game.final_cents) }}</span> <span class="disc_badge">-{{ game.discount }}%</span>
+            {% else %}<span class="final">{{ fmt_price(game.final_cents) }}</span>{% endif %}
+          </div>
+        </div>
+        <div class="field">
+          <label>基础点数</label>
+          <input type="number" name="price" step="1" min="0" value="{{ game.price_cents }}">
+          <p class="hint">设为 0 表示免费开玩。</p>
+        </div>
+        <div class="field">
+          <label>折扣（%）</label>
+          <input type="number" name="discount" min="0" max="90" value="{{ game.discount }}">
+          <p class="hint">0 表示不打折；最大 90%。</p>
+        </div>
+        <div class="form_actions">
+          <button type="submit" class="btn_primary">更新定价</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

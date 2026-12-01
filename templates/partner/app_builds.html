@@ -1,0 +1,243 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 版本管理 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel version_head">
+      <div>
+        <h2>版本管理</h2>
+        <p class="hint">只负责文件包的版本管理与上传；商店信息在「商店页面」维护。灰度发布按玩家稳定哈希放量，「设为商店在用」决定玩家下载的当前版本。</p>
+      </div>
+      <div class="version_meta">
+        <a class="btn_ghost" href="{{ url_for('partner_app_settings', gid=game.id) }}" target="_blank">查看 settings.json ↗</a>
+        <span class="hint mono">uploads/apps/{{ game.id }}/settings.json</span>
+      </div>
+    </div>
+
+    <div class="version_stats">
+      <div class="overview_item"><span class="k">最新默认版本</span><span class="v">{{ latest_version or '—' }}</span></div>
+      <div class="overview_item"><span class="k">文件包数量</span><span class="v">{{ total_count }}</span></div>
+      <div class="overview_item"><span class="k">已发布</span><span class="v">{{ published_count }}</span></div>
+      <div class="overview_item"><span class="k">占用空间</span><span class="v">{{ (total_size / 1024 / 1024)|round(2) }} MB</span></div>
+    </div>
+
+    <div class="panel">
+      <h2>上传新版本</h2>
+      <p class="hint">支持 zip、7z、pak、bin、json、txt、exe、msi、bat、cmd，单个文件不超过 2GB。每个版本单独选择安装类型、启动程序与灰度比例。存档位置沿用 yqzxhubwork 配置。</p>
+      <form method="post" enctype="multipart/form-data" id="build_upload_form" action="{{ url_for('partner_app_build_upload', gid=game.id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="upload">
+        <div class="version_upload_grid">
+          <div class="field">
+            <label>版本号</label>
+            <input type="text" name="version" placeholder="例如 1.2.0" required>
+          </div>
+          <div class="field">
+            <label>发布渠道</label>
+            <select name="branch">
+              <option value="default">正式渠道</option>
+              <option value="beta">测试渠道</option>
+              <option value="internal">内测草稿</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>安装类型</label>
+            <select name="install_method">
+              {% for key, label in methods %}
+              <option value="{{ key }}" {% if default_method == key %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="field">
+            <label>启动程序（相对安装目录）</label>
+            <input type="text" name="launch_exe" value="{{ default_launch_exe }}" placeholder="例如 game.exe 或 bin/game.exe" required>
+            <p class="hint">安装完成后的启动程序，不区分大小写。</p>
+          </div>
+          <div class="field">
+            <label>静默安装参数</label>
+            <input type="text" name="installer_args" value="{{ default_installer_args }}" placeholder="/S /D={install_dir}">
+            <p class="hint">仅「可执行程序静默安装」使用；MSI 自动追加 /qn /norestart。</p>
+          </div>
+          <div class="field">
+            <label>灰度发布比例（%）</label>
+            <input type="number" name="rollout_percent" min="1" max="100" value="100">
+            <p class="hint">100 全量；小于 100 按玩家稳定哈希放量。</p>
+          </div>
+          <div class="field wide">
+            <label>更新说明 / 变更日志（可选）</label>
+            <textarea name="notes" rows="2" maxlength="500" placeholder="这个版本更新了什么，例如：修复存档读取失败、优化启动速度"></textarea>
+          </div>
+          <div class="field wide">
+            <label>文件包</label>
+            <input type="file" name="package" id="build_package" required>
+          </div>
+        </div>
+        <div class="upload_progress" id="upload_progress" hidden>
+          <div class="upload_bar"><span id="upload_bar_fill"></span></div>
+          <p class="upload_info" id="upload_info">准备上传…</p>
+        </div>
+        <div class="form_actions">
+          <button type="submit" class="btn_primary" id="upload_btn">上传版本</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <div class="version_list_head">
+        <h2>版本列表 <span class="hint">（{{ builds|length }} / {{ total_count }}）</span></h2>
+        <div class="version_filters">
+          <span class="hint">渠道：</span>
+          <a class="filter_chip{% if not branch_filter %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, status=status_filter) }}">全部</a>
+          <a class="filter_chip{% if branch_filter == 'default' %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch='default', status=status_filter) }}">正式</a>
+          <a class="filter_chip{% if branch_filter == 'beta' %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch='beta', status=status_filter) }}">测试</a>
+          <a class="filter_chip{% if branch_filter == 'internal' %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch='internal', status=status_filter) }}">内测</a>
+          <span class="hint">状态：</span>
+          <a class="filter_chip{% if not status_filter %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch=branch_filter) }}">全部</a>
+          <a class="filter_chip{% if status_filter == 'published' %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch=branch_filter, status='published') }}">已发布</a>
+          <a class="filter_chip{% if status_filter == 'draft' %} active{% endif %}" href="{{ url_for('partner_app_builds', gid=game.id, branch=branch_filter, status='draft') }}">草稿</a>
+        </div>
+      </div>
+      {% if builds %}
+      <table class="data_table version_table">
+        <thead><tr><th>版本</th><th>渠道 / 状态</th><th>灰度</th><th>文件包</th><th>安装方式 / 启动程序</th><th>上传时间</th><th>操作</th></tr></thead>
+        <tbody>
+        {% for b in builds %}
+        <tr>
+          <td class="version_no">v{{ b.version }}
+            {% if b.id == current_build_id %}<span class="version_latest">商店在用</span>
+            {% elif b.branch == 'default' and b.status == 'published' and b.version == latest_version %}<span class="version_latest">最新</span>{% endif %}
+            {% if b.notes %}<div class="version_notes" title="{{ b.notes }}">{{ b.notes }}</div>{% endif %}
+          </td>
+          <td>
+            <span class="channel_pill {{ b.branch }}">{{ {'default': '正式', 'beta': '测试', 'internal': '内测'}.get(b.branch, b.branch) }}</span>
+            <span class="status_pill{% if b.status != 'published' %} draft{% endif %}">{{ '已发布' if b.status == 'published' else '草稿' }}</span>
+          </td>
+          <td>
+            <div class="rollout_cell">
+              <span class="rollout_pill{% if (b.rollout_percent|default(100)) >= 100 %} full{% endif %}">{{ b.rollout_percent|default(100) }}%</span>
+              <span class="rollout_bar"><i style="width:{{ b.rollout_percent|default(100) }}%"></i></span>
+            </div>
+            {% if b.status == 'published' %}
+            <form method="post" class="inline_form rollout_form">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="bid" value="{{ b.id }}">
+              <input type="hidden" name="action" value="rollout">
+              <input type="number" name="rollout_percent" min="1" max="100" value="{{ b.rollout_percent|default(100) }}" title="灰度比例">
+              <button type="submit" class="btn_mini ghost">调整</button>
+            </form>
+            {% endif %}
+          </td>
+          <td class="version_file">
+            {% if b.filename %}<span class="mono">{{ b.filename }}</span><br><small>{{ (b.filesize / 1024 / 1024)|round(2) }} MB</small>
+            {% else %}<span class="hint">无文件</span>{% endif %}
+          </td>
+          <td>{{ method_labels.get(b.install_method|default('archive'), b.install_method|default('archive')) }}<br><span class="mono hint">{{ b.launch_exe|default('') }}</span></td>
+          <td>{{ b.created_at[:16] }}</td>
+          <td class="row_actions">
+            {% if b.stored_name %}<a class="btn_mini" href="{{ url_for('partner_build_download', gid=game.id, bid=b.id) }}">下载</a>{% endif %}
+            <form method="post">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="bid" value="{{ b.id }}">
+              {% if b.status == 'published' %}
+              <button name="action" value="draft" type="submit">转草稿</button>
+              {% else %}
+              <button name="action" value="publish" type="submit">发布</button>
+              {% endif %}
+            </form>
+            {% if b.stored_name %}
+            {% if b.id == current_build_id %}
+            <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="action" value="current-clear"><button type="submit">取消指定</button></form>
+            {% else %}
+            <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token }}"><input type="hidden" name="bid" value="{{ b.id }}"><button name="action" value="current" type="submit">设为商店在用</button></form>
+            {% endif %}
+            {% endif %}
+            <details class="notes_editor"><summary>更新说明</summary>
+              <form method="post">
+                <input type="hidden" name="csrf" value="{{ csrf_token }}">
+                <input type="hidden" name="bid" value="{{ b.id }}">
+                <input type="hidden" name="action" value="notes">
+                <textarea name="notes" rows="3" maxlength="500" placeholder="填写这个版本的更新说明">{{ b.notes|default('') }}</textarea>
+                <button type="submit" class="btn_mini ghost">保存</button>
+              </form>
+            </details>
+            <form method="post" onsubmit="return confirm('删除版本 {{ b.version }} 及其文件包？');">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="bid" value="{{ b.id }}">
+              <button name="action" value="delete" type="submit" class="danger">删除</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="hint">当前筛选下没有版本。{% if branch_filter or status_filter %}<a href="{{ url_for('partner_app_builds', gid=game.id) }}">清除筛选</a>{% else %}使用上方表单上传第一个文件包。{% endif %}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('build_upload_form');
+  if (!form || !window.FormData || !window.XMLHttpRequest) return;
+  var box = document.getElementById('upload_progress');
+  var bar = document.getElementById('upload_bar_fill');
+  var info = document.getElementById('upload_info');
+  var btn = document.getElementById('upload_btn');
+  var fileInput = document.getElementById('build_package');
+  var LIMIT = 2 * 1024 * 1024 * 1024;
+  function fmt(n) {
+    if (n >= 1024 * 1024 * 1024) return (n / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+    if (n >= 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' MB';
+    if (n >= 1024) return (n / 1024).toFixed(0) + ' KB';
+    return n + ' B';
+  }
+  form.addEventListener('submit', function (ev) {
+    var file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+    if (file.size > LIMIT) {
+      ev.preventDefault();
+      box.hidden = false; bar.style.width = '0%';
+      info.className = 'upload_info error'; info.textContent = '文件超过 2GB 上限';
+      return;
+    }
+    ev.preventDefault();
+    var data = new FormData(form);
+    var xhr = new XMLHttpRequest();
+    var start = Date.now();
+    btn.disabled = true;
+    box.hidden = false; bar.style.width = '0%';
+    info.className = 'upload_info'; info.textContent = '准备上传…';
+    xhr.upload.onprogress = function (e) {
+      if (!e.lengthComputable) return;
+      var pct = Math.floor(e.loaded * 100 / e.total);
+      bar.style.width = pct + '%';
+      var speed = e.loaded / Math.max(1, (Date.now() - start) / 1000);
+      info.textContent = pct + '%  ·  ' + fmt(e.loaded) + ' / ' + fmt(e.total) + '  ·  ' + fmt(speed) + '/s';
+    };
+    xhr.onload = function () {
+      btn.disabled = false;
+      var data = {};
+      try { data = JSON.parse(xhr.responseText || '{}'); } catch (e) { data = {}; }
+      if (xhr.status >= 200 && xhr.status < 400 && data.ok !== false) {
+        bar.style.width = '100%'; info.textContent = '上传完成，正在刷新…';
+        window.location.reload();
+      } else if (xhr.status === 413) {
+        info.className = 'upload_info error'; info.textContent = '文件超过服务器上限（2GB），请压缩后再试。';
+      } else {
+        info.className = 'upload_info error';
+        info.textContent = data.error || ('上传失败（HTTP ' + xhr.status + '），请重试。');
+      }
+    };
+    xhr.onerror = function () {
+      btn.disabled = false;
+      info.className = 'upload_info error'; info.textContent = '网络错误，上传失败。';
+    };
+    xhr.open('POST', form.getAttribute('action') || window.location.pathname, true);
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.send(data);
+  });
+})();
+</script>
+{% endblock %}

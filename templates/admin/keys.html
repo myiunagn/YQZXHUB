@@ -1,0 +1,77 @@
+{% extends "admin_base.html" %}
+{% block title %}密钥审计 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_page_head">
+  <h1>密钥审计</h1>
+  <p>为游戏批量生成激活密钥，查看状态并标记使用。</p>
+</div>
+
+<div class="stat_grid stat_grid_small">
+  <div class="stat_card"><span class="stat_v">{{ counts.total }}</span><span class="stat_k">密钥总数</span></div>
+  <div class="stat_card"><span class="stat_v">{{ counts.available }}</span><span class="stat_k">可用</span></div>
+  <div class="stat_card"><span class="stat_v">{{ counts.used }}</span><span class="stat_k">已使用</span></div>
+</div>
+
+<div class="panel">
+  <h2>生成密钥</h2>
+  <form class="admin_toolbar" method="post" action="{{ url_for('admin_keys_generate') }}">
+    <input type="hidden" name="csrf" value="{{ csrf_token }}">
+    <select name="game_id" required>
+      <option value="">选择游戏…</option>
+      {% for g in games %}<option value="{{ g.id }}">{{ g.name }}</option>{% endfor %}
+    </select>
+    <input type="number" name="count" min="1" max="50" value="5" required>
+    <button type="submit" class="btn_sm">生成</button>
+  </form>
+</div>
+
+<div class="panel">
+  <form class="admin_toolbar" method="get" action="{{ url_for('admin_keys') }}">
+    <select name="game_id">
+      <option value="">全部游戏</option>
+      {% for g in games %}<option value="{{ g.id }}"{% if game_id == g.id %} selected{% endif %}>{{ g.name }}</option>{% endfor %}
+    </select>
+    <select name="status">
+      <option value=""{% if not status %} selected{% endif %}>全部状态</option>
+      <option value="available"{% if status == 'available' %} selected{% endif %}>可用</option>
+      <option value="used"{% if status == 'used' %} selected{% endif %}>已使用</option>
+      <option value="revoked"{% if status == 'revoked' %} selected{% endif %}>已作废</option>
+    </select>
+    <button type="submit" class="btn_sm">筛选</button>
+    <a class="btn_sm" href="{{ url_for('admin_keys') }}">重置</a>
+  </form>
+</div>
+
+<div class="panel">
+  {% if keys %}
+  <table class="data_table">
+    <thead><tr><th>#</th><th>游戏</th><th>密钥</th><th>状态</th><th>生成时间</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for k in keys %}
+    <tr>
+      <td>{{ k.id }}</td>
+      <td>{{ k.gname }}</td>
+      <td class="mono">{{ k.key }}</td>
+      <td>
+        {% if k.status == 'used' %}<span class="pill banned">已使用</span>
+        {% elif k.status == 'revoked' %}<span class="pill">已作废</span>
+        {% else %}<span class="pill ok">可用</span>{% endif %}
+      </td>
+      <td>{{ k.created_at[:16] }}</td>
+      <td class="user_actions">
+        {% if k.status == 'available' %}
+        <form method="post" action="{{ url_for('admin_key_action', kid=k.id, action='used') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">标记已使用</button></form>
+        {% else %}
+        <form method="post" action="{{ url_for('admin_key_action', kid=k.id, action='available') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm">恢复可用</button></form>
+        {% endif %}
+        <form method="post" action="{{ url_for('admin_key_action', kid=k.id, action='delete') }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm danger">删除</button></form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">暂无密钥。</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "admin_base.html" %}
+{% block title %}评测审核 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_page_head">
+  <h1>评测审核</h1>
+  <p>最近 100 条评测。</p>
+</div>
+<div class="panel">
+  {% if reviews %}
+  <table class="data_table">
+    <thead><tr><th>#</th><th>用户</th><th>游戏</th><th>评测</th><th>态度</th><th>时间</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for r in reviews %}
+    <tr>
+      <td>{{ r.id }}</td>
+      <td>{{ r.unick }}</td>
+      <td>{{ r.gname }}</td>
+      <td class="review_body">{{ r.body }}</td>
+      <td>{% if r.recommended %}<span class="pill ok">推荐</span>{% else %}<span class="pill banned">不推荐</span>{% endif %}</td>
+      <td>{{ r.created_at[:10] }}</td>
+      <td class="actions"><form method="post" action="{{ url_for('admin_review_delete', rid=r.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token }}"><button class="btn_sm danger">删除</button></form></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="hint">暂无评测。</p>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+# Python 缓存
+__pycache__/
+*.py[cod]
+*$py.class
+
+# 虚拟环境
+venv/
+env/
+.venv/
+
+# 运行时生成（媒体/存档/应用数据）
+uploads/media/*
+uploads/apps/*
+uploads/avatars/*
+uploads/builds/*
+!uploads/media/.gitkeep
+!uploads/apps/.gitkeep
+!uploads/avatars/.gitkeep
+!uploads/builds/.gitkeep
+
+# 日志与临时文件
+*.log
+*.tmp
+*.bak
+*.pretheme
+.DS_Store
+
+# 本地测试脚本
+_test_*.py
+_shoot*.py

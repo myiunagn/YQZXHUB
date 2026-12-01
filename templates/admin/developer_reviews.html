@@ -1,0 +1,80 @@
+{% extends "admin_base.html" %}
+{% block title %}开发者审核 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_page_head">
+  <h1>开发者审核</h1>
+  <p>开发者注册需要管理员审核；个人开发者绑定 YQZXOJ ID，团队至少需要 2 名个人开发者。{{ devs|length }} 个申请等待处理。</p>
+</div>
+
+{% if devs %}
+<div class="review_queue">
+  {% for d in devs %}
+  <article class="review_card">
+    <div class="review_info">
+      <div class="review_title_row">
+        <h2>{{ d.name }}</h2>
+        <span class="pill st_pending">待审核</span>
+      </div>
+      <p class="review_meta">
+        {{ '团队' if d.kind == 'team' else '个人开发者' }} · 申请者 {{ d.owner_nick or d.owner_name or '—' }}
+        {% if d.oj_id %}· YQZXOJ ID <span class="mono">{{ d.oj_id }}</span>{% endif %}
+        · 申请于 {{ (d.status_updated_at or d.created_at)[:16] }}
+      </p>
+      {% if d.kind == 'team' %}
+      <p class="hint">团队成员：</p>
+      <ul class="review_members">
+        {% for m in d.members %}
+        <li>{{ m.nickname }}（{{ m.username }}）· {{ '发起人' if m.role == 'owner' else '成员' }} · {{ {'pending': '待接受', 'accepted': '已接受', 'rejected': '已拒绝'}.get(m.status, m.status) }}</li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      <div class="review_actions">
+        <form method="post" action="{{ url_for('admin_developer_action', did=d.id, action='approve') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button type="submit" class="btn_sm">通过</button>
+        </form>
+        <form method="post" action="{{ url_for('admin_developer_action', did=d.id, action='reject') }}" class="review_reject">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <input type="text" name="reason" maxlength="300" placeholder="拒绝原因（会反馈给申请者）">
+          <button type="submit" class="btn_sm danger">拒绝</button>
+        </form>
+      </div>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel"><p class="hint">当前没有等待审核的开发者申请。</p></div>
+{% endif %}
+
+{% if rejected %}
+<div class="panel">
+  <h2>最近被拒绝</h2>
+  <table class="data_table">
+    <thead><tr><th>#</th><th>名称</th><th>类型</th><th>申请者</th><th>拒绝原因</th><th>时间</th><th>操作</th></tr></thead>
+    <tbody>
+    {% for d in rejected %}
+    <tr>
+      <td>{{ d.id }}</td>
+      <td>{{ d.name }}</td>
+      <td>{{ '团队' if d.kind == 'team' else '个人' }}</td>
+      <td>{{ d.owner_nick or '—' }}</td>
+      <td class="review_body">{{ d.review_note or '—' }}</td>
+      <td>{{ (d.status_updated_at or d.created_at)[:16] }}</td>
+      <td class="user_actions">
+        <form method="post" action="{{ url_for('admin_developer_action', did=d.id, action='approve') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="btn_sm">通过</button>
+        </form>
+        <form method="post" action="{{ url_for('admin_developer_action', did=d.id, action='delete') }}" onsubmit="return confirm('删除该开发者档案？');">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="btn_sm danger">删除</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
+{% endblock %}

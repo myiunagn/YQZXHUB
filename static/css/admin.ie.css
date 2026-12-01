@@ -1,0 +1,394 @@
+/* ============================================================
+   YQZXHUB NEXT 管理控制台 — 内部后台（Steam 深色设计语言）
+   ============================================================ */
+
+
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+/* IE11 不认 hidden 属性 */
+[hidden] { display: none !important; }
+main, article, aside, section, header, footer, nav { display: block; }
+
+body.admin {
+  background: #1b2838;
+  color: #c7d5e0;
+  font-family: "Motiva Sans", -apple-system, BlinkMacSystemFont, "Segoe UI",
+               "PingFang SC", "Microsoft YaHei", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 100vh;
+}
+
+a { color: #66c0f4; text-decoration: none; }
+a:hover { color: #ffffff; }
+h1 { font-size: 22px; font-weight: 500; color: #ffffff; margin-bottom: 4px; }
+h2 { font-size: 15px; font-weight: 500; color: #ffffff; margin-bottom: 10px; }
+
+/* ---------------- 顶栏 ---------------- */
+#admin_header {
+  background: #171a21;
+  border-bottom: 1px solid #000;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.admin_header_inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 0 20px;
+}
+.admin_brand { display: flex; align-items: center; gap: 10px; }
+.admin_logo { font-size: 17px; font-weight: 700; color: #c5c3c0; letter-spacing: .5px; }
+.admin_badge {
+  background: #ffb300;
+  color: #000;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 2px;
+  letter-spacing: .5px;
+}
+.admin_topnav { display: flex; gap: 18px; flex: 1; }
+.admin_topnav a { color: #8f98a0; font-size: 13px; }
+.admin_topnav a:hover { color: #fff; }
+.admin_account { display: flex; align-items: center; gap: 14px; }
+.admin_account .who { color: #c7d5e0; font-size: 13px; }
+.admin_account form { display: inline; }
+.logout_btn {
+  background: none;
+  border: 0;
+  color: #8f98a0;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.logout_btn:hover { color: #ffffff; }
+
+/* ---------------- 布局 ---------------- */
+#admin_layout {
+  max-width: 1400px;
+  margin: 0 auto;
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  padding: 20px;
+}
+#admin_sidebar {
+  width: 200px;
+  flex-shrink: 0;
+  background: #16202d;
+  border: 1px solid #000;
+  border-radius: 3px;
+  overflow: hidden;
+  position: sticky;
+  top: 72px;
+}
+#admin_sidebar nav { display: flex; flex-direction: column; }
+#admin_sidebar a {
+  color: #c7d5e0;
+  font-size: 14px;
+  padding: 11px 16px;
+  border-left: 3px solid transparent;
+}
+#admin_sidebar a:hover { background: #20303f; color: #fff; }
+#admin_sidebar a.active {
+  background: #20303f;
+  color: #fff;
+  border-left-color: #ffb300;
+}
+
+#admin_main { flex: 1; min-width: 0; }
+
+/* ---------------- 提示 ---------------- */
+#admin_flash { margin-bottom: 12px; }
+.flash { padding: 10px 14px; margin-bottom: 6px; border-radius: 3px; color: #fff; }
+.flash_success { background: #4c6b22; }
+.flash_error { background: #a34c25; }
+.flash_info { background: #316282; }
+.flash_cart { background: #4c6b22; }
+
+/* ---------------- 页面头 ---------------- */
+.admin_page_head { margin-bottom: 16px; }
+.admin_page_head p { color: #8f98a0; font-size: 13px; }
+
+/* ---------------- 统计卡 ---------------- */
+.stat_grid {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.stat_card {
+  background: #16202d;
+  border: 1px solid #000;
+  border-radius: 3px;
+  padding: 16px;
+}
+.stat_card.accent { border-top: 3px solid #ffb300; }
+.stat_v { display: block; color: #ffffff; font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+.stat_k { color: #8f98a0; font-size: 12px; }
+
+.admin_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* ---------------- 面板 / 表格 ---------------- */
+.panel {
+  background: #16202d;
+  border: 1px solid #000;
+  border-radius: 3px;
+  padding: 16px;
+  overflow-x: auto;
+}
+.hint { color: #8f98a0; font-size: 13px; }
+
+.data_table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.data_table th, .data_table td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #2a475e;
+  vertical-align: middle;
+}
+.data_table th { color: #8f98a0; font-weight: 500; white-space: nowrap; }
+.data_table td { color: #c7d5e0; }
+.data_table td.actions { display: flex; gap: 6px; white-space: nowrap; }
+.data_table td.review_body { color: #8f98a0; max-width: 340px; }
+.mono { font-family: Consolas, Menlo, monospace; font-size: 12px; }
+
+/* ---------------- 徽章 ---------------- */
+.pill {
+  display: inline-block;
+  font-size: 11px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  color: #c7d5e0;
+  background: #2a475e;
+  white-space: nowrap;
+}
+.pill.admin { background: #ffb300; color: #000; font-weight: 700; }
+.pill.ok { background: #4c6b22; color: #fff; }
+.pill.banned { background: #a34c25; color: #fff; }
+
+/* ---------------- 按钮 ---------------- */
+.btn_sm {
+  display: inline-block;
+  background: #2a475e;
+  color: #c7d5e0;
+  border: 0;
+  border-radius: 3px;
+  font-size: 12px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-family: inherit;
+}
+.btn_sm:hover { background: #3d5a75; color: #fff; }
+.btn_sm.danger { background: #4a1d28; color: #ffb3b3; }
+.btn_sm.danger:hover { background: #a34c25; color: #fff; }
+
+/* ---------------- 响应式 ---------------- */
+@media (max-width: 1100px) {
+  .stat_grid { grid-template-columns: repeat(3, 1fr); }
+  .admin_grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  #admin_layout { flex-direction: column; }
+  #admin_sidebar { width: 100%; position: static; }
+  #admin_sidebar nav { flex-direction: row; flex-wrap: wrap; }
+  #admin_sidebar a { border-left: 0; border-bottom: 2px solid transparent; }
+  #admin_sidebar a.active { border-bottom-color: #ffb300; }
+  .stat_grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* ============================================================
+   管理后台增强：筛选、表单、趋势图、行内操作
+   ============================================================ */
+.admin_toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.admin_toolbar input[type="text"],
+.admin_toolbar input[type="number"],
+.admin_toolbar select,
+.admin_form_grid input,
+.admin_form_grid textarea,
+.inline_details input {
+  background: #1b2838;
+  border: 1px solid #2a475e;
+  color: #c7d5e0;
+  padding: 7px 9px;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 13px;
+  outline: none;
+}
+.admin_toolbar input[type="text"] { min-width: 220px; }
+.admin_toolbar input[type="number"] { width: 84px; }
+.admin_toolbar input:focus,
+.admin_toolbar select:focus,
+.admin_form_grid input:focus,
+.admin_form_grid textarea:focus { border-color: #66c0f4; }
+
+.admin_form_grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.admin_form_grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: #8f98a0;
+  font-size: 12px;
+}
+.admin_form_grid label.wide { grid-column: 1 / -1; }
+.admin_form_grid label.check_label {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  color: #c7d5e0;
+  font-size: 13px;
+  padding: 6px 0;
+}
+.admin_form_grid .form_actions { grid-column: 1 / -1; }
+
+.avatar_sm {
+  width: 28px;
+  height: 28px;
+  border-radius: 2px;
+  background: #0e141b;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.user_cell { display: flex; align-items: center; }
+.user_cell span { display: flex; flex-direction: column; min-width: 0; }
+.user_cell b { font-weight: 500; color: #fff; font-size: 13px; }
+.user_cell i { font-style: normal; color: #8f98a0; font-size: 11px; }
+.user_actions { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.user_actions form { display: inline; margin: 0; }
+
+.inline_details { display: inline-block; position: relative; }
+.inline_details summary { list-style: none; display: inline-block; cursor: pointer; }
+.inline_details summary::-webkit-details-marker { display: none; }
+.inline_details[open] summary { background: #3d5a75; color: #fff; }
+.inline_details form {
+  display: flex;
+  gap: 4px;
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 20;
+  background: #16202d;
+  border: 1px solid #000;
+  padding: 6px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, .5);
+  white-space: nowrap;
+}
+.inline_details form input { width: 130px; }
+
+.stat_grid_small { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-bottom: 16px; }
+.stat_card .stat_k em {
+  display: block;
+  font-style: normal;
+  color: #66c0f4;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+.chart_legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: #8f98a0;
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+.chart_legend .dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
+.chart_legend .dot.users { background: #66c0f4; }
+.chart_legend .dot.orders { background: #ffb300; }
+.chart_row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; font-size: 12px; }
+.chart_day { width: 44px; color: #8f98a0; flex: none; }
+.chart_bars { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.bar { display: block; height: 7px; min-width: 2px; border-radius: 1px; }
+.bar.users { background: #66c0f4; }
+.bar.orders { background: #ffb300; }
+.chart_nums { width: 64px; text-align: right; color: #8f98a0; flex: none; }
+
+@media (max-width: 900px) {
+  .admin_form_grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat_grid_small { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ============================================================
+   上架审核
+   ============================================================ */
+.nav_badge {
+  display: inline-block;
+  background: #a34c25;
+  color: #fff;
+  border-radius: 8px;
+  font-size: 10px;
+  line-height: 14px;
+  padding: 0 5px;
+  margin-left: 6px;
+  vertical-align: 1px;
+}
+.pill.st_pending { background: #5a4a18; color: #ffd76e; }
+.pill.st_approved { background: #4c6b22; color: #fff; }
+.pill.st_rejected { background: #a34c25; color: #fff; }
+.pill.st_offline { background: #3a3a3a; color: #c7d5e0; }
+.pill.st_draft { background: #2a475e; color: #c7d5e0; }
+.stat_v a { color: inherit; }
+.review_queue { display: flex; flex-direction: column; gap: 14px; margin-bottom: 16px; }
+.review_card {
+  display: flex;
+  gap: 14px;
+  background: #16202d;
+  border: 1px solid #000;
+  border-radius: 3px;
+  padding: 14px;
+}
+.review_cover {
+  width: 220px;
+  height: 103px;
+  object-fit: cover;
+  border-radius: 2px;
+  flex: none;
+  background: #0e141b;
+}
+.review_info { flex: 1; min-width: 0; }
+.review_title_row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.review_title_row h2 { margin: 0; font-size: 17px; color: #fff; font-weight: 500; }
+.review_meta { color: #8f98a0; font-size: 12px; margin: 6px 0; }
+.review_desc { color: #c7d5e0; font-size: 13px; margin: 6px 0; }
+.review_actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.review_actions form { display: flex; gap: 6px; align-items: center; margin: 0; }
+.review_reject input {
+  background: #1b2838;
+  border: 1px solid #2a475e;
+  color: #c7d5e0;
+  padding: 6px 8px;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 12px;
+  width: 220px;
+}
+@media (max-width: 900px) {
+  .review_card { flex-direction: column; }
+  .review_cover { width: 100%; height: auto; }
+}
+
+/* ============================================================
+   IE11 布局降级（admin）
+   ============================================================ */
+[hidden] { display: none !important; }
+details:not([open]) > *:not(summary) { display: none; }
+.inline_details { display: inline-block; position: relative; }
+.inline_details[open] form { position: absolute; left: 0; top: 100%; background: #171a21; border: 1px solid #2a475e; padding: 6px; z-index: 30; }
+/* IE details polyfill：.ie_details 默认折叠，.open 展开 */
+details.ie_details > *:not(summary) { display: none; }
+details.ie_details.open > *:not(summary) { display: block; }
+details.ie_details.open form {
+  position: absolute; left: 0; top: 100%; background: #171a21;
+  border: 1px solid #2a475e; padding: 6px; z-index: 30;
+}
