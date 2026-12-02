@@ -386,6 +386,8 @@ CREATE INDEX IF NOT EXISTS idx_group_messages_group ON group_messages(group_id, 
 
 
 def get_db():
+    """Get db。
+    """
     if "db" not in g:
         g.db = sqlite3.connect(current_app.config["DATABASE"])
         g.db.row_factory = sqlite3.Row
@@ -394,15 +396,19 @@ def get_db():
 
 
 def close_db(_exc=None):
+    """Close db。
+    """
     db = g.pop("db", None)
     if db is not None:
         db.close()
 
 
 def init_db(path, force=False):
-    """建表；数据库为空（或 force）时写入种子数据。"""
-    from data import seed_admin, seed_catalog
+    """建表并为旧库补齐新增字段。
 
+    注意：不再写入默认管理员或点数商店种子物品。
+    首次启动由 /setup 引导页创建初始管理员，商店物品由开发者/管理员后续添加。
+    """
     if force and os.path.exists(path):
         os.remove(path)
     conn = sqlite3.connect(path)
@@ -539,9 +545,6 @@ def init_db(path, force=False):
             "install_method=COALESCE((SELECT s.install_method FROM sdk_settings s WHERE s.game_id=builds.game_id), 'archive'), "
             "installer_args=COALESCE((SELECT s.installer_args FROM sdk_settings s WHERE s.game_id=builds.game_id), ''), "
             "launch_exe=COALESCE((SELECT s.launch_exe FROM sdk_settings s WHERE s.game_id=builds.game_id), '')")
-    count = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-    if count == 0:
-        seed_admin(conn)
-    seed_catalog(conn)
+    # 不再自动写入种子数据：管理员通过 /setup 创建，商店物品由用户自行添加。
     conn.commit()
     conn.close()

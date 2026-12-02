@@ -75,6 +75,8 @@ def _scene(rng, w, h, hue, tags, uid):
 
 
 def game_art(game, kind, n=0):
+    """输出游戏宣传图：优先开发者上传素材，否则用占位图。
+    """
     w, h = SIZES[kind]
     tags = game["tags"].split(",")
     rng = random.Random(game["id"] * 101 + n * 7 + len(kind))
@@ -103,6 +105,8 @@ def game_art(game, kind, n=0):
 
 
 def avatar(user):
+    """输出用户头像：优先上传头像，其次已装备的头像资源，最后字母头像。
+    """
     hue = user["hue"]
     letter = escape((user["nickname"] or "?")[0])
     return (
@@ -146,6 +150,8 @@ def point_item(item):
 
 
 def category_tile(name, hue):
+    """Category tile。
+    """
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 225 120" width="225" height="120">'
         '<defs><radialGradient id="c" cx=".3" cy=".3" r="1"><stop offset="0" stop-color="hsl({h},75%,45%)"/>'

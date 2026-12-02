@@ -133,3 +133,12 @@
 - **原 POST 路由全部保留**：`partner_app_media`、`partner_app_media_delete`、`partner_app_logo`、`partner_app_store` 正常手动提交仍可用，向后兼容。
 - **样式**：`partner.css` 新增 `.up_pick/.up_file_pick/.up_progress/.up_upload_msg/.autosave_status`，黑灰渐变圆角风格；CSS 版本 partner v19。
 - **验证**：27 个页面全部 200；上传/删除 JSON 接口实测通过；截图确认进度条、「上传成功」与右下角自动保存提示正常显示。
+
+---
+
+## 追加：README + setup 初始化 + 清空商店数据 + 全代码注释
+
+- **README.md**：参照优秀开源项目风格编写，含徽章、简介、核心特性表、界面预览（docs/screenshots/ 6 张截图）、快速开始、目录结构、功能模块、配置说明、技术栈、贡献与 MIT 许可证；新增 `LICENSE`。
+- **setup 首次初始化界面**：新增 `/setup` 路由与 `templates/setup.html`（黑灰渐变圆角风格，独立于基础模板）。系统无管理员时，除 `/setup` 与静态资源外所有请求都被引导到初始化页；创建第一个管理员后跳转首页，之后 `/setup` 自动关闭。支持可选环境变量 `SETUP_INVITE` 初始化口令。
+- **清空种子数据**：`db.py` 的 `init_db()` 不再调用 `seed_admin`/`seed_catalog`；`data.py` 改为纯说明模块。交付的 `store.db` 为空库（0 用户 / 0 商店物品 / 0 游戏 / 0 开发者），首次运行由用户自行初始化，点数商店由开发者/管理员后续添加。
+- **全代码中文注释**：用 AST 精确定位为 app.py（214 条）、db.py、art.py 的全部函数补充 docstring，覆盖 100%（app.py 288/288、db.py 3/3、art.py 5/5），语法与导入校验通过，功能回归全部 200。

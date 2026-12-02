@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>初始化 - YQZXHUB NEXT</title>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=23">
+<style>
+  /* 初始化页：黑灰渐变 + 白灰卡片 + 白色按钮，与开发者门户同款风格 */
+  .setup_page {
+    min-height: 100vh; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; padding: 32px 16px;
+    background: radial-gradient(1200px 600px at 50% -10%, #2b2b2b 0%, #141414 45%, #0a0a0a 100%);
+    color: var(--text);
+  }
+  .setup_brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; }
+  .setup_brand img { width: 44px; height: 44px; }
+  .setup_brand b { color: #fff; font-size: 20px; letter-spacing: .5px; }
+  .setup_brand span { color: #8d8d8d; font-size: 12px; letter-spacing: 2px; }
+  .setup_card {
+    width: 100%; max-width: 440px; padding: 30px 28px;
+    background: linear-gradient(155deg, #262626 0%, #1c1c1c 55%, #171717 100%);
+    border: 1px solid #303030; border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+  }
+  .setup_card h1 { color: #fff; font-size: 21px; margin-bottom: 6px; }
+  .setup_card .setup_sub { color: #8d8d8d; font-size: 13px; line-height: 1.6; margin-bottom: 20px; }
+  .setup_steps {
+    display: flex; gap: 8px; margin-bottom: 18px;
+  }
+  .setup_steps i {
+    flex: 1; height: 4px; border-radius: 4px; background: #3a3a3a;
+  }
+  .setup_steps i:first-child { background: linear-gradient(90deg, #fff, #cfcfcf); }
+  .setup_card form { display: flex; flex-direction: column; gap: 12px; }
+  .setup_card label { color: #bdbdbd; font-size: 12px; display: flex; flex-direction: column; gap: 5px; }
+  .setup_card input[type="text"], .setup_card input[type="password"] {
+    background: #141414; border: 1px solid #3a3a3a; color: #f6f6f6;
+    padding: 10px 12px; border-radius: 12px; font: inherit; font-size: 14px; outline: none;
+  }
+  .setup_card input:focus { border-color: #9a9a9a; }
+  .setup_card .btn_setup {
+    margin-top: 6px; padding: 11px 16px; border: none; border-radius: 12px;
+    background: linear-gradient(180deg, #ffffff 0%, #dcdcdc 100%); color: #111;
+    font: inherit; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .setup_card .btn_setup:hover { background: #fff; }
+  .setup_error {
+    background: rgba(255,255,255,.06); border: 1px solid #444; color: #eaeaea;
+    padding: 9px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 6px;
+  }
+  .setup_tip { color: #6f6f6f; font-size: 12px; text-align: center; margin-top: 18px; line-height: 1.6; }
+  .setup_badge {
+    display: inline-block; margin-bottom: 12px; padding: 3px 10px; border-radius: 20px;
+    background: linear-gradient(180deg, #fff, #dcdcdc); color: #111; font-size: 11px; font-weight: 700;
+  }
+</style>
+</head>
+<body class="setup_page">
+  <div class="setup_brand">
+    <img src="{{ url_for('static', filename='images/logo-48.png') }}" alt="YQZXHUB">
+    <div><b>YQZXHUB NEXT</b><br><span>GAME STORE PLATFORM</span></div>
+  </div>
+  <div class="setup_card">
+    <span class="setup_badge">首次启动 · 初始化</span>
+    <h1>创建管理员账户</h1>
+    <p class="setup_sub">欢迎使用 YQZXHUB NEXT。系统尚未设置管理员，请先创建第一个管理员账号。此账号拥有开发者审核、点数商店管理、用户管理等全部权限。</p>
+    <div class="setup_steps"><i></i><i></i><i></i></div>
+    {% if error %}<div class="setup_error">{{ error }}</div>{% endif %}
+    <form method="post">
+      <input type="hidden" name="csrf" value="{{ csrf_token }}">
+      <label>管理员账户名
+        <input type="text" name="username" placeholder="3-32 位字母、数字或下划线" value="{{ username }}" required autofocus autocomplete="off">
+      </label>
+      <label>昵称（可选）
+        <input type="text" name="nickname" placeholder="留空则使用账户名" value="{{ nickname }}">
+      </label>
+      <label>密码
+        <input type="password" name="password" placeholder="至少 8 位" required autocomplete="new-password">
+      </label>
+      <label>确认密码
+        <input type="password" name="password2" placeholder="再次输入密码" required autocomplete="new-password">
+      </label>
+      {% if has_invite %}
+      <label>初始化口令
+        <input type="password" name="invite" placeholder="请输入服务端设置的初始化口令" required>
+      </label>
+      {% endif %}
+      <button type="submit" class="btn_setup">完成初始化并进入</button>
+    </form>
+  </div>
+  <p class="setup_tip">初始化完成后，此页面将自动关闭。<br>如需重置，请删除 store.db 后重新启动。</p>
+</body>
+</html>

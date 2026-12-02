@@ -40,6 +40,8 @@ AVATAR_SIZE = 256
 
 
 def _app_settings_path(gid):
+    """返回某游戏客户端配置文件的路径。
+    """
     return os.path.join(APP_DATA_ROOT, str(int(gid)), "settings.json")
 
 
@@ -202,6 +204,8 @@ def fmt_price(points):
 
 
 def add_points(db, uid, delta, reason):
+    """给用户点数账户增减点数并记录流水。
+    """
     db.execute("UPDATE users SET wallet_cents = wallet_cents + ? WHERE id=?", (delta, uid))
     db.execute("INSERT INTO point_log (user_id, delta, reason) VALUES (?,?,?)", (uid, delta, reason))
 
@@ -284,6 +288,8 @@ def load_shop_items(category=None, kind=None, status="approved"):
 
 
 def shop_item_by_code(code, status="approved"):
+    """按唯一编号查询点数商店物品。
+    """
     row = get_db().execute(
         "SELECT * FROM shop_items WHERE code=? AND status=?", (code, status)).fetchone()
     return _shop_item_view(row) if row else None
@@ -298,10 +304,14 @@ def shop_categories():
 
 
 def load_backgrounds():
+    """从 JSON 清单加载全站背景资源（按文件修改时间缓存）。
+    """
     return load_shop_items(kind="background")
 
 
 def background_by_id(bg_id):
+    """按编号查询全站背景。
+    """
     return shop_item_by_code(bg_id)
 
 
@@ -313,6 +323,8 @@ def load_token_items(folder):
 
 
 def token_item_by_id(folder, item_id):
+    """在指定文件夹内按编号查询装饰资源。
+    """
     item = shop_item_by_code(item_id)
     if item and item["kind"] == TOKEN_FOLDERS.get(folder, (None, None, None))[2]:
         return item
@@ -320,6 +332,8 @@ def token_item_by_id(folder, item_id):
 
 
 def token_owns(db, uid, folder, item_id):
+    """判断用户是否已拥有某件装饰资源。
+    """
     return db.execute(
         "SELECT 1 FROM token_owns WHERE user_id=? AND folder=? AND item_id=?",
         (uid, folder, item_id)).fetchone() is not None
@@ -487,6 +501,8 @@ def query_games(where="1=1", params=(), order="sales DESC", limit=None, offset=0
 
 
 def get_game(gid):
+    """按编号查询单个游戏，不存在时返回 404。
+    """
     row = get_db().execute("SELECT {} FROM games WHERE id=?".format(GAME_COLS), (gid,)).fetchone()
     if row is None:
         abort(404)
@@ -494,12 +510,17 @@ def get_game(gid):
 
 
 def chunks(items, n):
+    """把列表按指定长度切分为多段。
+    """
     return [items[i:i + n] for i in range(0, len(items), n)]
 
 
 def login_required(view):
+    """登录校验装饰器：未登录时跳转登录页。
+    """
     @functools.wraps(view)
     def wrapped(*args, **kwargs):
+        """包装原视图：校验登录状态，通过则执行原函数。"""
         if g.user is None:
             if request.is_json or request.path.startswith("/api/"):
                 return jsonify(ok=False, login=url_for("login", next=request.referrer or "/")), 401
@@ -510,8 +531,11 @@ def login_required(view):
 
 
 def admin_required(view):
+    """管理员校验装饰器：非管理员返回 403。
+    """
     @functools.wraps(view)
     def wrapped(*args, **kwargs):
+        """包装原视图：校验管理员身份，通过则执行原函数。"""
         if g.user is None:
             flash("请先登录。", "info")
             return redirect(url_for("login", next=request.full_path))
@@ -522,22 +546,30 @@ def admin_required(view):
 
 
 def cart_ids():
+    """从会话中读取购物车游戏编号集合。
+    """
     return session.get("cart", [])
 
 
 def owned_ids():
+    """读取当前用户已拥有的游戏编号集合。
+    """
     if g.user is None:
         return set()
     return {r[0] for r in get_db().execute("SELECT game_id FROM library WHERE user_id=?", (g.user["id"],))}
 
 
 def wish_ids():
+    """读取当前用户心愿单游戏编号集合。
+    """
     if g.user is None:
         return set()
     return {r[0] for r in get_db().execute("SELECT game_id FROM wishlist WHERE user_id=?", (g.user["id"],))}
 
 
 def back(default="index"):
+    """获取安全的返回地址（仅允许站内相对路径）。
+    """
     nxt = request.form.get("next") or request.referrer
     if nxt and nxt.startswith(request.host_url) or (nxt and nxt.startswith("/")):
         return redirect(nxt)
@@ -545,8 +577,25 @@ def back(default="index"):
 
 
 # ---------------------------------------------------------------- 请求钩子
+def needs_setup():
+    """系统是否处于首次初始化状态：尚无任何管理员账号。
+
+    返回 True 时，除 /setup 与静态资源外的所有请求都会被引导到初始化页。
+    """
+    try:
+        return get_db().execute("SELECT COUNT(*) FROM users WHERE is_admin=1").fetchone()[0] == 0
+    except Exception:
+        # 数据库尚未建好（如首次启动、迁移中）时，视为需要初始化。
+        return True
+
+
 @app.before_request
 def load_user():
+    # 首次初始化引导：没有管理员时，只放行 /setup 与静态资源。
+    """请求钩子：加载当前用户、维护 CSRF 与在线状态。
+    """
+    if needs_setup() and request.path != "/setup" and not request.path.startswith("/static/"):
+        return redirect(url_for("setup"))
     uid = session.get("uid")
     g.user = None
     if uid:
@@ -570,6 +619,8 @@ def load_user():
 
 @app.context_processor
 def inject_globals():
+    """模板上下文注入：向所有模板提供公共变量与辅助函数。
+    """
     pending = 0
     active_notices = []
     admin_pending_games = 0
@@ -622,6 +673,8 @@ def inject_globals():
 
 @app.template_filter("playtime")
 def playtime_filter(minutes):
+    """模板过滤器：把分钟数格式化为可读的游戏时长。
+    """
     if not minutes:
         return "0 小时"
     return "{:.1f} 小时".format(minutes / 60.0)
@@ -668,6 +721,8 @@ def _media_response(path, stored):
 
 
 def _svg_response(svg, cache=True):
+    """把 SVG 字符串包装为带缓存头的响应。
+    """
     resp = Response(svg, mimetype="image/svg+xml")
     resp.headers["Cache-Control"] = "public, max-age=86400" if cache else "no-cache"
     return resp
@@ -687,6 +742,8 @@ def _placeholder_art_svg():
 
 
 def _placeholder_icon_svg():
+    """生成默认应用图标的占位 SVG。
+    """
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">'
         '<rect width="128" height="128" rx="18" fill="#16202d"/>'
@@ -696,6 +753,8 @@ def _placeholder_icon_svg():
 
 
 def _letter_avatar_svg(user):
+    """按用户名首字母生成字母头像 SVG。
+    """
     hue = user["hue"]
     letter = xml_escape((user["nickname"] or "?")[0])
     return (
@@ -709,6 +768,8 @@ def _letter_avatar_svg(user):
 
 
 def _category_tile_svg(hue):
+    """生成分类色块的占位 SVG。
+    """
     return (
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 225 120" width="225" height="120">'
         '<defs><radialGradient id="c" cx=".3" cy=".3" r="1"><stop offset="0" stop-color="hsl({h},75%,45%)"/>'
@@ -720,6 +781,8 @@ def _category_tile_svg(hue):
 @app.route("/art/<int:gid>/<kind>.svg")
 @app.route("/art/<int:gid>/<kind>/<int:n>.svg")
 def game_art(gid, kind, n=0):
+    """输出游戏宣传图：优先开发者上传素材，否则用占位图。
+    """
     if kind not in ("header", "capsule", "main", "vertical", "shot", "tile", "library"):
         abort(404)
     custom = _custom_art_file(gid, kind, n)
@@ -778,6 +841,8 @@ def save_user_avatar(uid, avatar_file):
 
 @app.route("/avatar/<int:uid>.svg")
 def avatar(uid):
+    """输出用户头像：优先上传头像，其次已装备的头像资源，最后字母头像。
+    """
     user = get_db().execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     if user is None:
         abort(404)
@@ -806,12 +871,16 @@ def avatar(uid):
 
 @app.route("/art/tag/<int:hue>.svg")
 def tag_art(hue):
+    """按色相值生成标签配图 SVG。
+    """
     return _svg_response(_category_tile_svg(hue % 360))
 
 
 # ---------------------------------------------------------------- 商店首页
 @app.route("/")
 def index():
+    """商店首页：展示推荐、新上架与点数商店精选。
+    """
     has_games = get_db().execute("SELECT COUNT(*) FROM games").fetchone()[0] > 0
     featured = query_games("featured=1 AND coming_soon=0", order="sales DESC")
     specials = query_games("discount>0", order="discount DESC, sales DESC", limit=12)
@@ -865,6 +934,8 @@ def index():
 @app.route("/app/<int:gid>")
 @app.route("/app/<int:gid>/<slug>")
 def game_page(gid, slug=None):
+    """游戏详情页：展示介绍、评测、公告与购买入口。
+    """
     gm = get_game(gid)
     if gm.get("status") != "approved":
         viewer = g.user
@@ -911,6 +982,8 @@ def game_page(gid, slug=None):
 @app.route("/app/<int:gid>/review", methods=["POST"])
 @login_required
 def post_review(gid):
+    """提交对某游戏的评测。
+    """
     get_game(gid)
     if gid not in owned_ids():
         flash("只有拥有该游戏才能撰写评测。", "error")
@@ -941,6 +1014,8 @@ def post_review(gid):
 @app.route("/api/review/<int:rid>/vote", methods=["POST"])
 @login_required
 def vote_review(rid):
+    """对评测投赞同或反对票。
+    """
     kind = request.form.get("kind") or (request.get_json(silent=True) or {}).get("kind")
     if kind not in ("helpful", "funny"):
         abort(400)
@@ -961,6 +1036,8 @@ def vote_review(rid):
 # ---------------------------------------------------------------- 搜索
 @app.route("/search")
 def search():
+    """全站搜索：按关键词匹配游戏。
+    """
     term = (request.args.get("term") or "").strip()
     tags = [t for t in request.args.getlist("tags") if t]
     specials = request.args.get("specials") == "1"
@@ -1001,11 +1078,15 @@ def search():
 
 @app.route("/tag/<name>")
 def tag_page(name):
+    """标签页：展示某标签下的游戏。
+    """
     return redirect(url_for("search", tags=name))
 
 
 @app.route("/api/suggest")
 def suggest():
+    """搜索框自动补全建议接口。
+    """
     term = (request.args.get("term") or "").strip()
     if not term:
         return jsonify([])
@@ -1018,6 +1099,8 @@ def suggest():
 # ---------------------------------------------------------------- 购物车 & 结账
 @app.route("/cart")
 def cart():
+    """购物车页面。
+    """
     ids = cart_ids()
     items = query_games("id IN ({})".format(",".join("?" * len(ids))), ids) if ids else []
     total = sum(i["final_cents"] for i in items)
@@ -1027,6 +1110,8 @@ def cart():
 
 @app.route("/cart/add/<int:gid>", methods=["POST"])
 def cart_add(gid):
+    """把游戏加入购物车。
+    """
     gm = get_game(gid)
     if gm["coming_soon"]:
         flash("该游戏尚未发售。", "error")
@@ -1039,12 +1124,16 @@ def cart_add(gid):
 
 @app.route("/cart/remove/<int:gid>", methods=["POST"])
 def cart_remove(gid):
+    """从购物车移除游戏。
+    """
     session["cart"] = [i for i in cart_ids() if i != gid]
     return redirect(url_for("cart"))
 
 
 @app.route("/cart/clear", methods=["POST"])
 def cart_clear():
+    """清空购物车。
+    """
     session["cart"] = []
     return redirect(url_for("cart"))
 
@@ -1052,6 +1141,8 @@ def cart_clear():
 @app.route("/library/add_free/<int:gid>", methods=["POST"])
 @login_required
 def add_free(gid):
+    """免费领取游戏并加入个人库。
+    """
     gm = get_game(gid)
     if gm["coming_soon"]:
         abort(400)
@@ -1066,6 +1157,8 @@ def add_free(gid):
 @app.route("/checkout", methods=["GET", "POST"])
 @login_required
 def checkout():
+    """结算：把购物车中的免费游戏加入库。
+    """
     ids = [i for i in cart_ids() if i not in owned_ids()]
     items = query_games("id IN ({})".format(",".join("?" * len(ids))), ids) if ids else []
     total = sum(i["final_cents"] for i in items)
@@ -1097,6 +1190,8 @@ def checkout():
 
 # ---------------------------------------------------------------- 点数
 def _claimed_today(db, uid):
+    """判断用户今天是否已签到领取点数。
+    """
     row = db.execute(
         "SELECT 1 FROM point_log WHERE user_id=? AND reason='每日签到' AND substr(created_at,1,10)=date('now','localtime')",
         (uid,)).fetchone()
@@ -1107,6 +1202,8 @@ def _claimed_today(db, uid):
 @app.route("/wallet")
 @login_required
 def wallet():
+    """点数账户页：展示余额、签到与流水。
+    """
     db = get_db()
     orders = db.execute("SELECT * FROM orders WHERE user_id=? ORDER BY id DESC", (g.user["id"],)).fetchall()
     names = {r["id"]: r["name"] for r in db.execute("SELECT id, name FROM games")}
@@ -1141,6 +1238,8 @@ def wallet():
 @app.route("/points/claim", methods=["POST"])
 @login_required
 def claim_points():
+    """处理请求 /points/claim。
+    """
     db = get_db()
     if _claimed_today(db, g.user["id"]):
         flash("今天已经签到过了。", "info")
@@ -1190,6 +1289,8 @@ def points_shop():
 @app.route("/points/background/<bg_id>/redeem", methods=["POST"])
 @login_required
 def redeem_background(bg_id):
+    """兑换全站背景。
+    """
     bg = background_by_id(bg_id)
     if bg is None:
         abort(404)
@@ -1218,6 +1319,8 @@ def redeem_background(bg_id):
 @app.route("/profile/background/<bg_id>/equip", methods=["POST"])
 @login_required
 def equip_background(bg_id):
+    """装备已拥有的全站背景。
+    """
     bg = background_by_id(bg_id)
     if bg is None:
         abort(404)
@@ -1238,6 +1341,8 @@ def equip_background(bg_id):
 @app.route("/profile/background/clear", methods=["POST"])
 @login_required
 def clear_background():
+    """恢复默认全站背景。
+    """
     db = get_db()
     db.execute("UPDATE users SET background='' WHERE id=?", (g.user["id"],))
     db.commit()
@@ -1292,6 +1397,8 @@ def redeem_token(folder, item_id):
 @app.route("/points/token/<folder>/<item_id>/equip", methods=["POST"])
 @login_required
 def equip_token(folder, item_id):
+    """装备已拥有的装饰资源。
+    """
     if folder not in TOKEN_FOLDERS:
         abort(404)
     item = token_item_by_id(folder, item_id)
@@ -1316,6 +1423,8 @@ def equip_token(folder, item_id):
 @app.route("/points/token/<folder>/clear", methods=["POST"])
 @login_required
 def clear_token(folder):
+    """恢复某类装饰资源的默认状态。
+    """
     if folder not in TOKEN_FOLDERS:
         abort(404)
     field = TOKEN_FOLDERS[folder][1]
@@ -1422,6 +1531,8 @@ def partner_shop_items():
 @app.route("/partner/shop-items/<int:iid>/delete", methods=["POST"])
 @login_required
 def partner_shop_item_delete(iid):
+    """处理请求 /partner/shop-items/<int:iid>/delete。
+    """
     db = get_db()
     row = db.execute("SELECT * FROM shop_items WHERE id=? AND submitter_id=?",
                      (iid, g.user["id"])).fetchone()
@@ -1504,6 +1615,8 @@ def admin_shop_items():
 @app.route("/admin/shop-items/<int:iid>/<action>", methods=["POST"])
 @login_required
 def admin_shop_item_action(iid, action):
+    """处理请求 /admin/shop-items/<int:iid>/<action>。
+    """
     if not g.user["is_admin"]:
         abort(403)
     db = get_db()
@@ -1531,6 +1644,8 @@ def admin_shop_item_action(iid, action):
 @app.route("/profile/frame", methods=["POST"])
 @login_required
 def set_frame():
+    """处理请求 /profile/frame。
+    """
     choice = (request.form.get("frame") or "").strip()
     db = get_db()
     uid = g.user["id"]
@@ -1566,6 +1681,8 @@ def set_frame():
 @app.route("/points/shop/<int:iid>/redeem", methods=["POST"])
 @login_required
 def redeem_point_item(iid):
+    """处理请求 /points/shop/<int:iid>/redeem。
+    """
     db = get_db()
     item = db.execute("SELECT * FROM point_items WHERE id=?", (iid,)).fetchone()
     if item is None:
@@ -1588,6 +1705,8 @@ def redeem_point_item(iid):
 @app.route("/wishlist")
 @app.route("/wishlist/<username>")
 def wishlist(username=None):
+    """处理请求 /wishlist。
+    """
     db = get_db()
     if username is None:
         if g.user is None:
@@ -1613,6 +1732,8 @@ def wishlist(username=None):
 @app.route("/api/wishlist/<int:gid>", methods=["POST"])
 @login_required
 def toggle_wishlist(gid):
+    """处理请求 /api/wishlist/<int:gid>。
+    """
     gm = get_game(gid)
     db = get_db()
     if gid in wish_ids():
@@ -1631,6 +1752,8 @@ def toggle_wishlist(gid):
 @app.route("/library")
 @login_required
 def library():
+    """处理请求 /library。
+    """
     db = get_db()
     sort = request.args.get("sort", "recent")
     order = {
@@ -1668,6 +1791,8 @@ def library():
 @app.route("/library/<int:gid>/<action>", methods=["POST"])
 @login_required
 def library_action(gid, action):
+    """处理请求 /library/<int:gid>/<action>。
+    """
     db = get_db()
     row = db.execute("SELECT * FROM library WHERE user_id=? AND game_id=?", (g.user["id"], gid)).fetchone()
     if row is None:
@@ -1691,6 +1816,8 @@ def library_action(gid, action):
 
 
 def _touch_presence():
+    """内部辅助函数：touch presence。
+    """
     if not g.user or request.endpoint in ("static", "game_art", "avatar", "tag_art", "serve_media"):
         return
     seen = g.user["last_seen"] if "last_seen" in g.user.keys() else None
@@ -1707,6 +1834,8 @@ def _touch_presence():
 
 
 def _is_online(last_seen):
+    """内部辅助函数：is online。
+    """
     if not last_seen:
         return False
     try:
@@ -1768,6 +1897,8 @@ def _frame_payload(user):
 
 
 def chat_snapshot():
+    """Chat snapshot。
+    """
     if not g.user:
         return {"friends": [], "unread": 0, "groups": []}
     uid = g.user["id"]
@@ -1828,6 +1959,8 @@ def _group_of(gid):
 
 
 def _group_messages(gid):
+    """内部辅助函数：group messages。
+    """
     rows = get_db().execute(
         "SELECT gm2.*, u.nickname, u.username FROM group_messages gm2 "
         "JOIN users u ON u.id=gm2.sender_id "
@@ -1841,6 +1974,8 @@ def _group_messages(gid):
 
 
 def _group_member_rows(gid):
+    """内部辅助函数：group member rows。
+    """
     rows = get_db().execute(
         "SELECT m.*, u.nickname, u.username FROM group_members m "
         "JOIN users u ON u.id=m.user_id WHERE m.group_id=? ORDER BY m.role='owner' DESC, m.joined_at, u.nickname",
@@ -1850,6 +1985,8 @@ def _group_member_rows(gid):
 
 
 def _friend_of(uid):
+    """内部辅助函数：friend of。
+    """
     row = get_db().execute(
         "SELECT u.* FROM friends f JOIN users u ON u.id=f.friend_id WHERE f.user_id=? AND f.friend_id=?",
         (g.user["id"], uid)).fetchone()
@@ -1859,6 +1996,8 @@ def _friend_of(uid):
 
 
 def _are_friends(a, b):
+    """内部辅助函数：are friends。
+    """
     if not a or not b or int(a) == int(b):
         return False
     return get_db().execute(
@@ -1866,17 +2005,23 @@ def _are_friends(a, b):
 
 
 def _pending_friend_request(from_id, to_id):
+    """内部辅助函数：pending friend request。
+    """
     return get_db().execute(
         "SELECT * FROM friend_requests WHERE from_id=? AND to_id=? AND status='pending' "
         "ORDER BY id DESC LIMIT 1", (int(from_id), int(to_id))).fetchone()
 
 
 def _make_friends(db, a, b):
+    """内部辅助函数：make friends。
+    """
     db.execute("INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?,?)", (int(a), int(b)))
     db.execute("INSERT OR IGNORE INTO friends (user_id, friend_id) VALUES (?,?)", (int(b), int(a)))
 
 
 def _thread_messages(uid):
+    """内部辅助函数：thread messages。
+    """
     rows = get_db().execute(
         "SELECT * FROM messages WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY id",
         (g.user["id"], uid, uid, g.user["id"])).fetchall()
@@ -1889,6 +2034,8 @@ def _thread_messages(uid):
 @app.route("/chat")
 @login_required
 def chat():
+    """处理请求 /chat。
+    """
     with_id = request.args.get("with", type=int)
     with_group = request.args.get("group", type=int)
     friend = None
@@ -1918,6 +2065,8 @@ def chat():
 @app.route("/chat/thread/<int:uid>")
 @login_required
 def chat_thread(uid):
+    """处理请求 /chat/thread/<int:uid>。
+    """
     friend = _friend_of(uid)
     get_db().execute(
         "UPDATE messages SET read_at=datetime('now','localtime') WHERE sender_id=? AND recipient_id=? AND read_at IS NULL",
@@ -1934,6 +2083,8 @@ def chat_thread(uid):
 @app.route("/chat/thread/<int:uid>", methods=["POST"])
 @login_required
 def chat_send(uid):
+    """处理请求 /chat/thread/<int:uid>。
+    """
     _friend_of(uid)
     body = (request.form.get("body") or "").strip()
     if not body or len(body) > 500:
@@ -1954,6 +2105,8 @@ def chat_send(uid):
 @app.route("/friends")
 @login_required
 def friends_page():
+    """处理请求 /friends。
+    """
     uid = g.user["id"]
     db = get_db()
     rows = db.execute(
@@ -1982,12 +2135,16 @@ def friends_page():
 @app.route("/friends/request", methods=["POST"])
 @login_required
 def friend_request_send():
+    """处理请求 /friends/request。
+    """
     name = (request.form.get("username") or "").strip()
     note = (request.form.get("message") or "").strip()[:200]
     db = get_db()
     other = db.execute("SELECT * FROM users WHERE username=?", (name,)).fetchone()
 
     def back(text, kind="error"):
+        """获取安全的返回地址（仅允许站内相对路径）。
+        """
         flash(text, kind)
         return redirect(url_for("friends_page"))
 
@@ -2016,6 +2173,8 @@ def friend_request_send():
 @app.route("/friends/request/<int:rid>/<action>", methods=["POST"])
 @login_required
 def friend_request_handle(rid, action):
+    """处理请求 /friends/request/<int:rid>/<action>。
+    """
     db = get_db()
     req = db.execute("SELECT * FROM friend_requests WHERE id=?", (rid,)).fetchone()
     if req is None:
@@ -2043,6 +2202,8 @@ def friend_request_handle(rid, action):
 @app.route("/friends/request/<int:rid>/cancel", methods=["POST"])
 @login_required
 def friend_request_cancel(rid):
+    """处理请求 /friends/request/<int:rid>/cancel。
+    """
     db = get_db()
     req = db.execute("SELECT * FROM friend_requests WHERE id=?", (rid,)).fetchone()
     if req is None:
@@ -2067,6 +2228,8 @@ def chat_add():
 @app.route("/chat/poll")
 @login_required
 def chat_poll():
+    """处理请求 /chat/poll。
+    """
     payload = {"ok": True, "chat": chat_snapshot()}
     uid = request.args.get("with", type=int)
     if uid:
@@ -2079,6 +2242,8 @@ def chat_poll():
 @app.route("/chat/group/create", methods=["POST"])
 @login_required
 def chat_group_create():
+    """处理请求 /chat/group/create。
+    """
     name = (request.form.get("name") or "").strip()
     member_ids = request.form.getlist("members")
     db = get_db()
@@ -2112,6 +2277,8 @@ def chat_group_create():
 @app.route("/chat/group/<int:gid>")
 @login_required
 def chat_group(gid):
+    """处理请求 /chat/group/<int:gid>。
+    """
     group = _group_of(gid)
     return jsonify(ok=True, group={"id": group["id"], "name": group["name"], "owner_id": group["owner_id"]},
                    members=_group_member_rows(gid), messages=_group_messages(gid), chat=chat_snapshot())
@@ -2120,6 +2287,8 @@ def chat_group(gid):
 @app.route("/chat/group/<int:gid>", methods=["POST"])
 @login_required
 def chat_group_send(gid):
+    """处理请求 /chat/group/<int:gid>。
+    """
     _group_of(gid)
     body = (request.form.get("body") or "").strip()
     if not body or len(body) > 500:
@@ -2134,6 +2303,8 @@ def chat_group_send(gid):
 @app.route("/chat/group/poll")
 @login_required
 def chat_group_poll():
+    """处理请求 /chat/group/poll。
+    """
     payload = {"ok": True, "chat": chat_snapshot()}
     gid = request.args.get("group", type=int)
     if gid:
@@ -2146,6 +2317,8 @@ def chat_group_poll():
 @app.route("/chat/group/<int:gid>/leave", methods=["POST"])
 @login_required
 def chat_group_leave(gid):
+    """处理请求 /chat/group/<int:gid>/leave。
+    """
     group = _group_of(gid)
     db = get_db()
     if group["role"] == "owner":
@@ -2245,6 +2418,8 @@ def _profile_page_context(user, is_own):
 
 @app.route("/profile/<username>")
 def profile(username):
+    """处理请求 /profile/<username>。
+    """
     db = get_db()
     user = db.execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
     if user is None:
@@ -2256,6 +2431,8 @@ def profile(username):
 @app.route("/profile/edit", methods=["GET", "POST"])
 @login_required
 def edit_profile():
+    """处理请求 /profile/edit。
+    """
     db = get_db()
     if request.method == "POST":
         nickname = (request.form.get("nickname") or "").strip()[:32]
@@ -2283,6 +2460,8 @@ def edit_profile():
 @app.route("/profile/avatar/reset", methods=["POST"])
 @login_required
 def reset_avatar():
+    """处理请求 /profile/avatar/reset。
+    """
     uid = g.user["id"]
     path = os.path.join(AVATAR_ROOT, "%d.png" % uid)
     try:
@@ -2299,6 +2478,8 @@ def reset_avatar():
 
 # ---------------------------------------------------------------- 社区 / 关于 / 客服
 def live_promotions():
+    """Live promotions。
+    """
     db = get_db()
     today = date.today().isoformat()
     db.execute("UPDATE promotions SET status='ended' WHERE status!='ended' AND ends_on < ?", (today,))
@@ -2312,6 +2493,8 @@ def live_promotions():
 
 
 def _topic_query(gid=None):
+    """内部辅助函数：topic query。
+    """
     sql = ("SELECT t.*, u.nickname, u.username, g.name AS gname, "
            "(SELECT COUNT(*) FROM topic_posts p WHERE p.topic_id=t.id) AS replies "
            "FROM topics t JOIN users u ON u.id=t.user_id "
@@ -2323,6 +2506,8 @@ def _topic_query(gid=None):
 
 @app.route("/community")
 def community():
+    """处理请求 /community。
+    """
     db = get_db()
     section = request.args.get("section") or "discuss"
     if section not in ("discuss", "guides", "workshop"):
@@ -2354,6 +2539,8 @@ def community():
 @app.route("/community/topic/new", methods=["POST"])
 @login_required
 def topic_new():
+    """处理请求 /community/topic/new。
+    """
     title = (request.form.get("title") or "").strip()
     body = (request.form.get("body") or "").strip()
     gid = request.form.get("gid", type=int)
@@ -2371,6 +2558,8 @@ def topic_new():
 
 @app.route("/community/topic/<int:tid>", methods=["GET", "POST"])
 def topic_page(tid):
+    """处理请求 /community/topic/<int:tid>。
+    """
     db = get_db()
     topic = db.execute(
         "SELECT t.*, u.nickname, u.username, g.name AS gname FROM topics t "
@@ -2396,6 +2585,8 @@ def topic_page(tid):
 @app.route("/community/guide/new", methods=["POST"])
 @login_required
 def guide_new():
+    """处理请求 /community/guide/new。
+    """
     title = (request.form.get("title") or "").strip()
     body = (request.form.get("body") or "").strip()
     gid = request.form.get("gid", type=int)
@@ -2415,6 +2606,8 @@ def guide_new():
 
 @app.route("/community/guide/<int:did>")
 def guide_page(did):
+    """处理请求 /community/guide/<int:did>。
+    """
     guide = get_db().execute(
         "SELECT d.*, u.nickname, u.username, g.name AS gname FROM guides d "
         "JOIN users u ON u.id=d.user_id JOIN games g ON g.id=d.game_id WHERE d.id=?", (did,)).fetchone()
@@ -2426,6 +2619,8 @@ def guide_page(did):
 @app.route("/community/workshop/new", methods=["POST"])
 @login_required
 def workshop_new():
+    """处理请求 /community/workshop/new。
+    """
     title = (request.form.get("title") or "").strip()
     summary = (request.form.get("summary") or "").strip()
     gid = request.form.get("gid", type=int)
@@ -2443,6 +2638,8 @@ def workshop_new():
 
 @app.route("/about")
 def about():
+    """处理请求 /about。
+    """
     db = get_db()
     stats = dict(games=db.execute("SELECT COUNT(*) FROM games").fetchone()[0],
                  users=db.execute("SELECT COUNT(*) FROM users").fetchone()[0],
@@ -2452,16 +2649,22 @@ def about():
 
 @app.route("/terms")
 def terms():
+    """处理请求 /terms。
+    """
     return render_template("terms.html")
 
 
 @app.route("/support")
 def support():
+    """处理请求 /support。
+    """
     return render_template("support.html")
 
 
 # ---------------------------------------------------------------- YQZXHUB NEXT 门户
 def _media_bundle(gid):
+    """内部辅助函数：media bundle。
+    """
     rows = get_db().execute(
         "SELECT * FROM game_media WHERE game_id=? ORDER BY sort_order, id", (gid,)).fetchall()
     bundle = {"home": None, "store": None, "video": None, "icon": None, "logo": None,
@@ -2475,6 +2678,8 @@ def _media_bundle(gid):
 
 
 def _looks_like_media(data, ext):
+    """内部辅助函数：looks like media。
+    """
     if ext in (".jpg", ".jpeg"):
         return data[:3] == b"\xff\xd8\xff"
     if ext == ".png":
@@ -2491,6 +2696,8 @@ def _looks_like_media(data, ext):
 
 
 def _drop_media_kind(db, gid, kind):
+    """内部辅助函数：drop media kind。
+    """
     rows = db.execute("SELECT stored_name FROM game_media WHERE game_id=? AND kind=?", (gid, kind)).fetchall()
     for row in rows:
         path = os.path.join(MEDIA_ROOT, str(gid), row["stored_name"])
@@ -2500,6 +2707,8 @@ def _drop_media_kind(db, gid, kind):
 
 
 def _save_media_upload(gid, kind, storage):
+    """内部辅助函数：save media upload。
+    """
     if storage is None or not storage.filename:
         flash("请选择文件。", "error")
         return False
@@ -2582,6 +2791,8 @@ def _save_store_fields(gid, quiet=False):
     )
 
     def pack_spec(prefix):
+        """Pack spec。
+        """
         data = {}
         for key, label in spec_fields:
             value = (request.form.get("{}_{}".format(prefix, key)) or "").strip()
@@ -2607,6 +2818,8 @@ def _save_store_fields(gid, quiet=False):
 @app.route("/partner")
 @login_required
 def partner_dashboard():
+    """处理请求 /partner。
+    """
     rows = get_db().execute("SELECT {} FROM games WHERE owner_id=? ORDER BY id DESC".format(GAME_COLS),
                             (g.user["id"],)).fetchall()
     apps = [game_view(r) for r in rows]
@@ -2650,6 +2863,8 @@ def partner_dashboard():
 
 
 def _user_developers(only_approved=True):
+    """内部辅助函数：user developers。
+    """
     where = "owner_id=? AND status='approved'" if only_approved else "owner_id=?"
     return get_db().execute(
         "SELECT * FROM developers WHERE {} ORDER BY kind, id".format(where),
@@ -2657,6 +2872,8 @@ def _user_developers(only_approved=True):
 
 
 def _developer_members(dev_id, statuses=("accepted", "pending")):
+    """内部辅助函数：developer members。
+    """
     marks = ",".join("?" * len(statuses))
     return get_db().execute(
         "SELECT m.*, u.username, u.nickname FROM developer_members m "
@@ -2681,6 +2898,8 @@ DEV_STATUS_LABELS = {"pending": "审核中", "approved": "已通过", "rejected"
 @app.route("/partner/developer/new", methods=["GET", "POST"])
 @login_required
 def partner_new_developer():
+    """处理请求 /partner/developer/new。
+    """
     kind = request.values.get("kind") or "individual"
     if kind not in ("individual", "team"):
         kind = "individual"
@@ -2873,6 +3092,8 @@ def _refresh_team_status(db, dev_id):
 @app.route("/partner/app/new", methods=["GET", "POST"])
 @login_required
 def partner_new_app():
+    """处理请求 /partner/app/new。
+    """
     developers = _user_developers(only_approved=True)
     if request.method == "POST":
         name = (request.form.get("name") or "").strip()
@@ -2905,6 +3126,8 @@ def partner_new_app():
 @app.route("/partner/app/<int:gid>")
 @login_required
 def partner_app_overview(gid):
+    """处理请求 /partner/app/<int:gid>。
+    """
     gm = get_owned_game(gid)
     db = get_db()
     builds = db.execute("SELECT * FROM builds WHERE game_id=? ORDER BY id DESC LIMIT 5", (gid,)).fetchall()
@@ -2915,6 +3138,8 @@ def partner_app_overview(gid):
 @app.route("/partner/app/<int:gid>/store", methods=["GET", "POST"])
 @login_required
 def partner_app_store(gid):
+    """处理请求 /partner/app/<int:gid>/store。
+    """
     gm = get_owned_game(gid)
     if request.method == "POST":
         if _save_store_fields(gid):
@@ -2966,6 +3191,8 @@ def partner_app_current_build(gid):
 
 @app.route("/media/<int:gid>/<stored>")
 def serve_media(gid, stored):
+    """处理请求 /media/<int:gid>/<stored>。
+    """
     if "/" in stored or "\\" in stored or ".." in stored:
         abort(404)
     row = get_db().execute(
@@ -2986,6 +3213,8 @@ def _save_logo_fields(gid, quiet=False):
     text = (request.form.get("logo_text") or "").strip()[:60]
 
     def clamp(value, low, high, fallback):
+        """Clamp。
+        """
         try:
             value = int(value)
         except (TypeError, ValueError):
@@ -3012,6 +3241,8 @@ def _save_logo_fields(gid, quiet=False):
 @app.route("/partner/app/<int:gid>/logo", methods=["POST"])
 @login_required
 def partner_app_logo(gid):
+    """处理请求 /partner/app/<int:gid>/logo。
+    """
     get_owned_game(gid)
     _save_logo_fields(gid)
     flash("Logo 设置已保存。", "success")
@@ -3021,6 +3252,8 @@ def partner_app_logo(gid):
 @app.route("/partner/app/<int:gid>/media", methods=["POST"])
 @login_required
 def partner_app_media(gid):
+    """处理请求 /partner/app/<int:gid>/media。
+    """
     get_owned_game(gid)
     kind = request.form.get("kind") or ""
     if kind not in ("home", "store", "shot", "video", "icon", "logo", "library"):
@@ -3035,6 +3268,8 @@ def partner_app_media(gid):
 @app.route("/partner/app/<int:gid>/media/<int:mid>/delete", methods=["POST"])
 @login_required
 def partner_app_media_delete(gid, mid):
+    """处理请求 /partner/app/<int:gid>/media/<int:mid>/delete。
+    """
     get_owned_game(gid)
     db = get_db()
     row = db.execute("SELECT * FROM game_media WHERE id=? AND game_id=?", (mid, gid)).fetchone()
@@ -3085,6 +3320,8 @@ def partner_app_media_upload_json(gid):
 @app.route("/partner/app/<int:gid>/media/<int:mid>/delete-json", methods=["POST"])
 @login_required
 def partner_app_media_delete_json(gid, mid):
+    """处理请求 /partner/app/<int:gid>/media/<int:mid>/delete-json。
+    """
     get_owned_game(gid)
     db = get_db()
     row = db.execute("SELECT * FROM game_media WHERE id=? AND game_id=?", (mid, gid)).fetchone()
@@ -3117,6 +3354,8 @@ def partner_app_autosave(gid):
 @app.route("/partner/app/<int:gid>/pricing", methods=["GET", "POST"])
 @login_required
 def partner_app_pricing(gid):
+    """处理请求 /partner/app/<int:gid>/pricing。
+    """
     gm = get_owned_game(gid)
     if request.method == "POST":
         price = max(0, request.form.get("price", type=int) or 0)
@@ -3131,6 +3370,8 @@ def partner_app_pricing(gid):
 @app.route("/partner/app/<int:gid>/reports")
 @login_required
 def partner_app_reports(gid):
+    """处理请求 /partner/app/<int:gid>/reports。
+    """
     gm = get_owned_game(gid)
     rng = random.Random(gid * 1000 + 7)
     days, units = [], []
@@ -3252,6 +3493,8 @@ def partner_app_announcements(gid):
 
 
 def _build_path(build):
+    """内部辅助函数：build path。
+    """
     if not build or not build["stored_name"]:
         return None
     path = os.path.join(UPLOAD_ROOT, str(build["game_id"]), build["stored_name"])
@@ -3298,6 +3541,8 @@ def _safe_download_name(filename, fallback="download"):
 
 
 def _send_file_path(path, filename, build_id=None):
+    """内部辅助函数：send file path。
+    """
     size = os.path.getsize(path)
     ascii_name, disposition = _safe_download_name(filename, "download")
     try:
@@ -3321,6 +3566,8 @@ def _send_file_path(path, filename, build_id=None):
     length = end - start + 1
 
     def generate():
+        """Generate。
+        """
         with open(path, "rb") as handle:
             handle.seek(start)
             left = length
@@ -3342,6 +3589,8 @@ def _send_file_path(path, filename, build_id=None):
 
 
 def _send_build(build):
+    """内部辅助函数：send build。
+    """
     path = _build_path(build)
     if path is None:
         abort(404)
@@ -3352,6 +3601,8 @@ EXEC_EXTS = (".exe", ".bat", ".cmd")
 
 
 def _normalize_launch_path(value):
+    """内部辅助函数：normalize launch path。
+    """
     raw = (value or "").strip()
     if raw.startswith(("/", "\\")) or (len(raw) > 1 and raw[1] == ":"):
         return ""
@@ -3398,6 +3649,8 @@ def _inspect_zip_package(path, launch_exe):
 @app.route("/partner/app/<int:gid>/builds", methods=["GET", "POST"])
 @login_required
 def partner_app_builds(gid):
+    """处理请求 /partner/app/<int:gid>/builds。
+    """
     gm = get_owned_game(gid)
     db = get_db()
     if request.method == "POST":
@@ -3469,6 +3722,8 @@ def partner_app_builds(gid):
         wants_json = request.headers.get("X-Requested-With") == "XMLHttpRequest"
 
         def upload_fail(message):
+            """Upload fail。
+            """
             if wants_json:
                 return jsonify(ok=False, error=message), 400
             flash(message, "error")
@@ -3648,6 +3903,8 @@ def partner_app_settings(gid):
 @app.route("/partner/app/<int:gid>/builds/<int:bid>/download")
 @login_required
 def partner_build_download(gid, bid):
+    """处理请求 /partner/app/<int:gid>/builds/<int:bid>/download。
+    """
     get_owned_game(gid)
     build = get_db().execute("SELECT * FROM builds WHERE id=? AND game_id=?", (bid, gid)).fetchone()
     if build is None:
@@ -3693,6 +3950,8 @@ def client_download():
 @app.route("/library/<int:gid>/download")
 @login_required
 def library_download(gid):
+    """处理请求 /library/<int:gid>/download。
+    """
     if gid not in owned_ids():
         abort(403)
     build = current_build_row(get_db(), gid)
@@ -3705,6 +3964,8 @@ def library_download(gid):
 @app.route("/partner/app/<int:gid>/promotion", methods=["GET", "POST"])
 @login_required
 def partner_app_promotion(gid):
+    """处理请求 /partner/app/<int:gid>/promotion。
+    """
     gm = get_owned_game(gid)
     db = get_db()
     if request.method == "POST":
@@ -3747,6 +4008,8 @@ INSTALL_METHODS = (
 
 
 def ensure_sdk(db, gid):
+    """Ensure sdk。
+    """
     row = db.execute("SELECT * FROM sdk_settings WHERE game_id=?", (gid,)).fetchone()
     if row is None:
         db.execute(
@@ -3758,6 +4021,8 @@ def ensure_sdk(db, gid):
 
 
 def _safe_save_name(name):
+    """内部辅助函数：safe save name。
+    """
     if not name or len(name) > 80 or ".." in name or name.startswith(("/", "\\")):
         return None
     allowed = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_./-")
@@ -3767,6 +4032,8 @@ def _safe_save_name(name):
 
 
 def _client_token_row():
+    """内部辅助函数：client token row。
+    """
     header = request.headers.get("Authorization") or ""
     if not header.startswith("Bearer "):
         return None
@@ -3777,6 +4044,8 @@ def _client_token_row():
 
 
 def _api_user_owns(db, user_id, gid):
+    """内部辅助函数：api user owns。
+    """
     owned = db.execute("SELECT 1 FROM library WHERE user_id=? AND game_id=?", (user_id, gid)).fetchone()
     if owned:
         return True
@@ -3787,6 +4056,8 @@ def _api_user_owns(db, user_id, gid):
 @app.route("/partner/app/<int:gid>/sdk", methods=["GET", "POST"])
 @login_required
 def partner_app_sdk(gid):
+    """处理请求 /partner/app/<int:gid>/sdk。
+    """
     gm = get_owned_game(gid)
     db = get_db()
     if request.method == "POST":
@@ -3840,6 +4111,8 @@ def partner_app_sdk(gid):
 
 
 def _require_client(appid):
+    """内部辅助函数：require client。
+    """
     row = _client_token_row()
     if row is None or row["game_id"] != appid:
         return None, (jsonify(ok=False, error="需要该应用的客户端令牌。"), 401)
@@ -3851,6 +4124,8 @@ def _require_client(appid):
 @app.route("/api/yqzxhubwork/v1/auth", methods=["POST"])
 @app.route("/api/yqzxwork/v1/auth", methods=["POST"])
 def yqzxwork_auth():
+    """处理请求 /api/yqzxhubwork/v1/auth。
+    """
     payload = request.get_json(silent=True) or {}
     username = (payload.get("username") or "").strip()
     password = payload.get("password") or ""
@@ -3880,6 +4155,8 @@ def yqzxwork_auth():
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/install")
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/install")
 def yqzxwork_install(appid):
+    """处理请求 /api/yqzxhubwork/v1/apps/<int:appid>/install。
+    """
     row, err = _require_client(appid)
     if err:
         return err
@@ -3920,6 +4197,8 @@ def yqzxwork_install(appid):
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/build")
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/build")
 def yqzxwork_build(appid):
+    """处理请求 /api/yqzxhubwork/v1/apps/<int:appid>/build。
+    """
     row, err = _require_client(appid)
     if err:
         return err
@@ -3930,6 +4209,8 @@ def yqzxwork_build(appid):
 
 
 def _cloud_list_for(appid, user_id):
+    """内部辅助函数：cloud list for。
+    """
     settings = ensure_sdk(get_db(), appid)
     if not settings["cloud_enabled"]:
         return jsonify(ok=False, error="此应用未开启云存档。"), 403
@@ -3942,6 +4223,8 @@ def _cloud_list_for(appid, user_id):
 
 
 def _cloud_file_for(appid, user_id, name):
+    """内部辅助函数：cloud file for。
+    """
     db = get_db()
     settings = ensure_sdk(db, appid)
     if not settings["cloud_enabled"]:
@@ -3983,6 +4266,8 @@ def _cloud_file_for(appid, user_id, name):
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud", methods=["GET"])
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/cloud", methods=["GET"])
 def yqzxwork_cloud_list(appid):
+    """处理请求 /api/yqzxhubwork/v1/apps/<int:appid>/cloud。
+    """
     row, err = _require_client(appid)
     if err:
         return err
@@ -3992,6 +4277,8 @@ def yqzxwork_cloud_list(appid):
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud/<path:name>", methods=["GET", "PUT", "DELETE"])
 @app.route("/api/yqzxwork/v1/apps/<int:appid>/cloud/<path:name>", methods=["GET", "PUT", "DELETE"])
 def yqzxwork_cloud_file(appid, name):
+    """处理请求 /api/yqzxhubwork/v1/apps/<int:appid>/cloud/<path:name>。
+    """
     row, err = _require_client(appid)
     if err:
         return err
@@ -3999,6 +4286,8 @@ def yqzxwork_cloud_file(appid, name):
 
 
 def _account_user():
+    """内部辅助函数：account user。
+    """
     header = request.headers.get("Authorization") or ""
     if not header.startswith("Bearer "):
         return None
@@ -4011,6 +4300,8 @@ def _account_user():
 
 
 def _account_owns(appid):
+    """内部辅助函数：account owns。
+    """
     user = _account_user()
     if user is None:
         return None, (jsonify(ok=False, error="请先登录。"), 401)
@@ -4025,10 +4316,14 @@ def _account_owns(appid):
 
 
 def _published_build(db, appid):
+    """内部辅助函数：published build。
+    """
     return current_build_row(db, appid)
 
 
 def _install_view(settings, appid):
+    """内部辅助函数：install view。
+    """
     if settings is None:
         return {
             "method": "archive", "directory": "YQZX/{}".format(appid), "launch": "game.exe",
@@ -4049,6 +4344,8 @@ def _install_view(settings, appid):
 
 
 def _build_view(build):
+    """内部辅助函数：build view。
+    """
     if build is None:
         return None
     return {
@@ -4061,6 +4358,8 @@ def _build_view(build):
 
 
 def _client_game(row, build, settings):
+    """内部辅助函数：client game。
+    """
     return {
         "appid": row["id"],
         "name": row["name"],
@@ -4080,6 +4379,8 @@ def _client_game(row, build, settings):
 
 
 def _library_rows(db, user_id):
+    """内部辅助函数：library rows。
+    """
     rows = db.execute(
         "SELECT g.*, COALESCE(l.playtime_min, 0) AS playtime_min, l.last_played AS last_played "
         "FROM games g LEFT JOIN library l ON l.game_id=g.id AND l.user_id=? "
@@ -4105,6 +4406,8 @@ def _library_rows(db, user_id):
 
 @app.route("/api/client/v1/login", methods=["POST"])
 def client_login():
+    """处理请求 /api/client/v1/login。
+    """
     payload = request.get_json(silent=True) or {}
     username = (payload.get("username") or "").strip()
     password = payload.get("password") or ""
@@ -4166,6 +4469,8 @@ def client_claim_points():
 
 @app.route("/api/client/v1/logout", methods=["POST"])
 def client_logout():
+    """处理请求 /api/client/v1/logout。
+    """
     header = request.headers.get("Authorization") or ""
     if header.startswith("Bearer "):
         token = header[7:].strip()
@@ -4181,6 +4486,8 @@ def client_logout():
 
 @app.route("/api/client/v1/web-ticket", methods=["POST"])
 def client_web_ticket():
+    """处理请求 /api/client/v1/web-ticket。
+    """
     user, err = _require_account()
     if err:
         return err
@@ -4201,6 +4508,8 @@ def client_web_ticket():
 
 @app.route("/client-login")
 def client_web_login():
+    """处理请求 /client-login。
+    """
     ticket = (request.args.get("ticket") or "").strip()
     db = get_db()
     row = db.execute("SELECT user_id, expires_at FROM web_tickets WHERE ticket=?", (ticket,)).fetchone()
@@ -4214,6 +4523,8 @@ def client_web_login():
 
 @app.route("/api/client/v1/library", methods=["GET"])
 def client_library():
+    """处理请求 /api/client/v1/library。
+    """
     user = _account_user()
     if user is None:
         return jsonify(ok=False, error="请先登录。"), 401
@@ -4251,6 +4562,8 @@ def client_library_add():
 
 @app.route("/api/client/v1/apps/<int:appid>")
 def client_app_detail(appid):
+    """处理请求 /api/client/v1/apps/<int:appid>。
+    """
     user, err = _account_owns(appid)
     if err:
         return err
@@ -4262,6 +4575,8 @@ def client_app_detail(appid):
 
 @app.route("/api/client/v1/apps/<int:appid>/content")
 def client_content(appid):
+    """处理请求 /api/client/v1/apps/<int:appid>/content。
+    """
     _user, err = _account_owns(appid)
     if err:
         return err
@@ -4273,6 +4588,8 @@ def client_content(appid):
 
 @app.route("/api/client/v1/apps/<int:appid>/state", methods=["POST"])
 def client_app_state(appid):
+    """处理请求 /api/client/v1/apps/<int:appid>/state。
+    """
     user, err = _account_owns(appid)
     if err:
         return err
@@ -4311,6 +4628,8 @@ def client_app_state(appid):
 
 @app.route("/api/client/v1/apps/<int:appid>/cloud", methods=["GET"])
 def client_cloud_list(appid):
+    """处理请求 /api/client/v1/apps/<int:appid>/cloud。
+    """
     user, err = _account_owns(appid)
     if err:
         return err
@@ -4319,6 +4638,8 @@ def client_cloud_list(appid):
 
 @app.route("/api/client/v1/apps/<int:appid>/cloud/<path:name>", methods=["GET", "PUT", "DELETE"])
 def client_cloud_file(appid, name):
+    """处理请求 /api/client/v1/apps/<int:appid>/cloud/<path:name>。
+    """
     user, err = _account_owns(appid)
     if err:
         return err
@@ -4342,6 +4663,8 @@ def level_of(user_id):
 
 
 def _client_profile(db, user):
+    """内部辅助函数：client profile。
+    """
     is_dev = db.execute("SELECT 1 FROM games WHERE owner_id=?", (user["id"],)).fetchone()
     if is_dev is None:
         is_dev = db.execute("SELECT 1 FROM developers WHERE owner_id=? AND status='approved'",
@@ -4361,6 +4684,8 @@ def _client_profile(db, user):
 
 
 def _owned_app_ids(db, user_id):
+    """内部辅助函数：owned app ids。
+    """
     owned = {row[0] for row in db.execute("SELECT game_id FROM library WHERE user_id=?", (user_id,))}
     for row in db.execute("SELECT id FROM games WHERE owner_id=?", (user_id,)):
         owned.add(row[0])
@@ -4368,6 +4693,8 @@ def _owned_app_ids(db, user_id):
 
 
 def _store_card(gm, owned):
+    """内部辅助函数：store card。
+    """
     return {
         "appid": gm["id"],
         "name": gm["name"],
@@ -4386,6 +4713,8 @@ def _store_card(gm, owned):
 
 
 def _require_account():
+    """内部辅助函数：require account。
+    """
     user = _account_user()
     if user is None:
         return None, (jsonify(ok=False, error="请先登录。"), 401)
@@ -4402,6 +4731,8 @@ OFFLINE_GRACE_SECONDS = 15 * 60
 
 
 def _parse_stamp(text):
+    """内部辅助函数：parse stamp。
+    """
     if not text:
         return None
     try:
@@ -4411,11 +4742,15 @@ def _parse_stamp(text):
 
 
 def _seen_within(text, seconds):
+    """内部辅助函数：seen within。
+    """
     stamp = _parse_stamp(text)
     return bool(stamp and (datetime.now() - stamp).total_seconds() <= seconds)
 
 
 def _latest_stamp(*values):
+    """内部辅助函数：latest stamp。
+    """
     best_text, best_stamp = "", None
     for value in values:
         stamp = _parse_stamp(value)
@@ -4425,6 +4760,8 @@ def _latest_stamp(*values):
 
 
 def _friend_rows(db, uid):
+    """内部辅助函数：friend rows。
+    """
     return db.execute(
         "SELECT u.id, u.username, u.nickname, u.last_seen, "
         "p.last_seen AS client_seen, p.appid AS now_appid, p.game_name AS now_game, "
@@ -4440,6 +4777,8 @@ def _friend_rows(db, uid):
 
 
 def _friend_view(row, uid):
+    """内部辅助函数：friend view。
+    """
     client_online = _seen_within(row["client_seen"], CLIENT_ONLINE_SECONDS)
     web_online = _seen_within(row["last_seen"], WEB_ONLINE_SECONDS)
     online = client_online or web_online
@@ -4463,6 +4802,8 @@ def _friend_view(row, uid):
 
 
 def _friend_views(db, uid):
+    """内部辅助函数：friend views。
+    """
     friends = [_friend_view(row, uid) for row in _friend_rows(db, uid)]
     rank = {"playing": 0, "online": 1, "offline": 2}
     friends.sort(key=lambda item: (rank[item["status"]], item["nickname"] or item["username"]))
@@ -4470,6 +4811,8 @@ def _friend_views(db, uid):
 
 
 def _one_friend(db, uid, other_id):
+    """内部辅助函数：one friend。
+    """
     for friend in _friend_views(db, uid):
         if friend["id"] == other_id:
             return friend
@@ -4477,6 +4820,8 @@ def _one_friend(db, uid, other_id):
 
 
 def _activity_text(row):
+    """内部辅助函数：activity text。
+    """
     if row["kind"] == "play":
         return "开始玩 " + (row["game_name"] or "游戏")
     if row["kind"] == "stop":
@@ -4485,6 +4830,8 @@ def _activity_text(row):
 
 
 def _set_offline(db, uid, now=None):
+    """内部辅助函数：set offline。
+    """
     now = now or datetime.now()
     stamp = now.strftime("%Y-%m-%d %H:%M:%S")
     gone = (now - timedelta(seconds=OFFLINE_GRACE_SECONDS)).strftime("%Y-%m-%d %H:%M:%S")
@@ -4501,6 +4848,8 @@ def _set_offline(db, uid, now=None):
 
 
 def _social_payload(db, user):
+    """内部辅助函数：social payload。
+    """
     uid = user["id"]
     friends = _friend_views(db, uid)
     unread = sum(item["unread"] for item in friends)
@@ -4534,6 +4883,8 @@ def _social_payload(db, user):
 
 
 def _client_thread(db, me_id, other_id):
+    """内部辅助函数：client thread。
+    """
     rows = db.execute(
         "SELECT id, sender_id, body, created_at FROM messages "
         "WHERE (sender_id=? AND recipient_id=?) OR (sender_id=? AND recipient_id=?) ORDER BY id",
@@ -4547,6 +4898,8 @@ def _client_thread(db, me_id, other_id):
 
 @app.route("/api/client/v1/social")
 def client_social():
+    """处理请求 /api/client/v1/social。
+    """
     user, err = _require_account()
     if err:
         return err
@@ -4555,6 +4908,8 @@ def client_social():
 
 @app.route("/api/client/v1/social/thread/<int:uid>", methods=["GET", "POST"])
 def client_social_thread(uid):
+    """处理请求 /api/client/v1/social/thread/<int:uid>。
+    """
     user, err = _require_account()
     if err:
         return err
@@ -4581,6 +4936,8 @@ def client_social_thread(uid):
 
 @app.route("/api/client/v1/social/friends", methods=["POST"])
 def client_social_add():
+    """处理请求 /api/client/v1/social/friends。
+    """
     user, err = _require_account()
     if err:
         return err
@@ -4602,6 +4959,8 @@ def client_social_add():
 
 @app.route("/api/client/v1/presence", methods=["POST"])
 def client_presence_update():
+    """处理请求 /api/client/v1/presence。
+    """
     user, err = _require_account()
     if err:
         return err
@@ -4616,6 +4975,8 @@ def client_presence_update():
     old_game = (previous["game_name"] or "") if previous else ""
 
     def log_activity(kind, appid, game_name):
+        """Log activity。
+        """
         db.execute(
             "INSERT INTO friend_activities (user_id, kind, appid, game_name, created_at) "
             "VALUES (?,?,?,?,?)", (uid, kind, appid, game_name, stamp))
@@ -4662,6 +5023,8 @@ def client_presence_update():
 
 
 def _news_for(db, appid):
+    """内部辅助函数：news for。
+    """
     game = db.execute("SELECT id, owner_id, developer FROM games WHERE id=?", (appid,)).fetchone()
     if game is None:
         return None
@@ -4691,12 +5054,16 @@ def _news_for(db, appid):
 
 @app.route("/api/client/v1/store")
 def client_store():
+    """处理请求 /api/client/v1/store。
+    """
     user, err = _require_account()
     if err:
         return err
     owned = _owned_app_ids(get_db(), user["id"])
 
     def cards(where, order, limit):
+        """Cards。
+        """
         return [_store_card(gm, owned) for gm in query_games(where, order=order, limit=limit)]
 
     return jsonify(ok=True, tags=[name for name, _hue in CATEGORY_TILES], rows=[
@@ -4709,6 +5076,8 @@ def client_store():
 
 @app.route("/api/client/v1/browse")
 def client_browse():
+    """处理请求 /api/client/v1/browse。
+    """
     user, err = _require_account()
     if err:
         return err
@@ -4731,6 +5100,8 @@ def client_browse():
 
 @app.route("/api/client/v1/store/apps/<int:appid>")
 def client_store_app(appid):
+    """处理请求 /api/client/v1/store/apps/<int:appid>。
+    """
     user, err = _require_account()
     if err:
         return err
@@ -4752,6 +5123,8 @@ def client_store_app(appid):
 
 @app.route("/api/client/v1/apps/<int:appid>/news")
 def client_app_news(appid):
+    """处理请求 /api/client/v1/apps/<int:appid>/news。
+    """
     _user, err = _require_account()
     if err:
         return err
@@ -4763,6 +5136,8 @@ def client_app_news(appid):
 
 @app.route("/api/client/v1/community")
 def client_community():
+    """处理请求 /api/client/v1/community。
+    """
     user, err = _require_account()
     if err:
         return err
@@ -4821,6 +5196,8 @@ def client_community():
 
 @app.route("/api/client/v1/community/topics/<int:tid>")
 def client_topic(tid):
+    """处理请求 /api/client/v1/community/topics/<int:tid>。
+    """
     _user, err = _require_account()
     if err:
         return err
@@ -4843,6 +5220,8 @@ def client_topic(tid):
 
 @app.route("/api/client/v1/community/guides/<int:did>")
 def client_guide(did):
+    """处理请求 /api/client/v1/community/guides/<int:did>。
+    """
     _user, err = _require_account()
     if err:
         return err
@@ -4860,6 +5239,8 @@ def client_guide(did):
 @app.route("/partner/app/<int:gid>/keys", methods=["GET", "POST"])
 @login_required
 def partner_app_keys(gid):
+    """处理请求 /partner/app/<int:gid>/keys。
+    """
     gm = get_owned_game(gid)
     db = get_db()
     if request.method == "POST":
@@ -4878,12 +5259,16 @@ def partner_app_keys(gid):
 @app.route("/partner/docs")
 @login_required
 def partner_docs():
+    """处理请求 /partner/docs。
+    """
     return render_template("partner/docs.html")
 
 
 @app.route("/partner/support")
 @login_required
 def partner_support():
+    """处理请求 /partner/support。
+    """
     return render_template("partner/support.html")
 
 
@@ -4891,10 +5276,14 @@ def partner_support():
 @app.route("/admin")
 @admin_required
 def admin_dashboard():
+    """处理请求 /admin。
+    """
     db = get_db()
     today = date.today().isoformat()
 
     def one(sql, args=()):
+        """One。
+        """
         return db.execute(sql, args).fetchone()[0]
 
     stats = dict(
@@ -4941,6 +5330,8 @@ def admin_dashboard():
 @app.route("/admin/users")
 @admin_required
 def admin_users():
+    """处理请求 /admin/users。
+    """
     q = (request.args.get("q") or "").strip()
     role = (request.args.get("role") or "").strip()
     sql = ("SELECT u.*, (SELECT COUNT(*) FROM library l WHERE l.user_id=u.id) AS game_count "
@@ -4966,6 +5357,8 @@ def admin_users():
 @app.route("/admin/users/create", methods=["POST"])
 @admin_required
 def admin_user_create():
+    """处理请求 /admin/users/create。
+    """
     db = get_db()
     username = (request.form.get("username") or "").strip()
     nickname = (request.form.get("nickname") or "").strip()
@@ -4995,6 +5388,8 @@ def admin_user_create():
 @app.route("/admin/users/<int:uid>/points", methods=["POST"])
 @admin_required
 def admin_user_points(uid):
+    """处理请求 /admin/users/<int:uid>/points。
+    """
     db = get_db()
     user = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     if user is None:
@@ -5014,6 +5409,8 @@ def admin_user_points(uid):
 @app.route("/admin/users/<int:uid>/password", methods=["POST"])
 @admin_required
 def admin_user_password(uid):
+    """处理请求 /admin/users/<int:uid>/password。
+    """
     db = get_db()
     user = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     if user is None:
@@ -5031,6 +5428,8 @@ def admin_user_password(uid):
 @app.route("/admin/users/<int:uid>/<action>", methods=["POST"])
 @admin_required
 def admin_user_action(uid, action):
+    """处理请求 /admin/users/<int:uid>/<action>。
+    """
     db = get_db()
     user = db.execute("SELECT * FROM users WHERE id=?", (uid,)).fetchone()
     if user is None:
@@ -5058,6 +5457,8 @@ def admin_user_action(uid, action):
 @app.route("/admin/games")
 @admin_required
 def admin_games():
+    """处理请求 /admin/games。
+    """
     q = (request.args.get("q") or "").strip()
     filt = (request.args.get("filter") or "").strip()
     status = (request.args.get("status") or "").strip()
@@ -5115,6 +5516,8 @@ def admin_developer_reviews():
 @app.route("/admin/developers/<int:did>/<action>", methods=["POST"])
 @admin_required
 def admin_developer_action(did, action):
+    """处理请求 /admin/developers/<int:did>/<action>。
+    """
     db = get_db()
     dev = db.execute("SELECT * FROM developers WHERE id=?", (did,)).fetchone()
     if dev is None:
@@ -5178,6 +5581,8 @@ def admin_game_reviews():
 @app.route("/admin/games/<int:gid>/<action>", methods=["POST"])
 @admin_required
 def admin_game_action(gid, action):
+    """处理请求 /admin/games/<int:gid>/<action>。
+    """
     db = get_db()
     game = db.execute("SELECT * FROM games WHERE id=?", (gid,)).fetchone()
     if game is None:
@@ -5239,6 +5644,8 @@ def admin_game_action(gid, action):
 @app.route("/admin/reviews")
 @admin_required
 def admin_reviews():
+    """处理请求 /admin/reviews。
+    """
     reviews = get_db().execute(
         "SELECT r.*, u.nickname AS unick, g.name AS gname FROM reviews r "
         "JOIN users u ON u.id=r.user_id JOIN games g ON g.id=r.game_id ORDER BY r.id DESC LIMIT 100").fetchall()
@@ -5248,6 +5655,8 @@ def admin_reviews():
 @app.route("/admin/reviews/<int:rid>/delete", methods=["POST"])
 @admin_required
 def admin_review_delete(rid):
+    """处理请求 /admin/reviews/<int:rid>/delete。
+    """
     db = get_db()
     row = db.execute("SELECT game_id, recommended FROM reviews WHERE id=?", (rid,)).fetchone()
     if row:
@@ -5262,6 +5671,8 @@ def admin_review_delete(rid):
 @app.route("/admin/orders")
 @admin_required
 def admin_orders():
+    """处理请求 /admin/orders。
+    """
     orders = get_db().execute(
         "SELECT o.*, u.username, u.nickname FROM orders o JOIN users u ON u.id=o.user_id ORDER BY o.id DESC").fetchall()
     return render_template("admin/orders.html", orders=orders)
@@ -5270,6 +5681,8 @@ def admin_orders():
 @app.route("/admin/keys")
 @admin_required
 def admin_keys():
+    """处理请求 /admin/keys。
+    """
     db = get_db()
     game_id = request.args.get("game_id", type=int) or 0
     status = (request.args.get("status") or "").strip()
@@ -5298,6 +5711,8 @@ def admin_keys():
 @app.route("/admin/keys/generate", methods=["POST"])
 @admin_required
 def admin_keys_generate():
+    """处理请求 /admin/keys/generate。
+    """
     db = get_db()
     game_id = request.form.get("game_id", type=int)
     count = request.form.get("count", type=int) or 0
@@ -5318,6 +5733,8 @@ def admin_keys_generate():
 @app.route("/admin/keys/<int:kid>/<action>", methods=["POST"])
 @admin_required
 def admin_key_action(kid, action):
+    """处理请求 /admin/keys/<int:kid>/<action>。
+    """
     db = get_db()
     key = db.execute("SELECT * FROM steam_keys WHERE id=?", (kid,)).fetchone()
     if key is None:
@@ -5341,6 +5758,8 @@ def admin_key_action(kid, action):
 @app.route("/admin/notices")
 @admin_required
 def admin_notices():
+    """处理请求 /admin/notices。
+    """
     rows = get_db().execute(
         "SELECT n.*, (SELECT COUNT(*) FROM notification_reads r WHERE r.notification_id=n.id) AS reads "
         "FROM notifications n ORDER BY n.id DESC").fetchall()
@@ -5350,6 +5769,8 @@ def admin_notices():
 @app.route("/admin/notices/create", methods=["POST"])
 @admin_required
 def admin_notice_create():
+    """处理请求 /admin/notices/create。
+    """
     title = (request.form.get("title") or "").strip()[:100]
     body = (request.form.get("body") or "").strip()[:2000]
     if not title or not body:
@@ -5366,6 +5787,8 @@ def admin_notice_create():
 @app.route("/admin/notices/<int:nid>/<action>", methods=["POST"])
 @admin_required
 def admin_notice_action(nid, action):
+    """处理请求 /admin/notices/<int:nid>/<action>。
+    """
     db = get_db()
     row = db.execute("SELECT * FROM notifications WHERE id=?", (nid,)).fetchone()
     if row is None:
@@ -5386,6 +5809,8 @@ def admin_notice_action(nid, action):
 @app.route("/notices/<int:nid>/read", methods=["POST"])
 @login_required
 def notice_read(nid):
+    """处理请求 /notices/<int:nid>/read。
+    """
     db = get_db()
     if not db.execute("SELECT 1 FROM notifications WHERE id=? AND is_active=1", (nid,)).fetchone():
         return jsonify(ok=False), 404
@@ -5397,12 +5822,60 @@ def notice_read(nid):
 
 # ---------------------------------------------------------------- 账号
 def _safe_next(default):
+    """获取安全的跳转地址，避免开放重定向。
+    """
     nxt = request.values.get("next") or ""
     return nxt if nxt.startswith("/") and not nxt.startswith("//") else default
 
 
+@app.route("/setup", methods=["GET", "POST"])
+def setup():
+    """首次初始化：创建系统第一个管理员。
+
+    仅当系统中没有管理员时可访问；创建成功后跳转到登录页，之后该页面不再可用。
+    """
+    if not needs_setup():
+        return redirect(url_for("login"))
+    error = ""
+    if request.method == "POST":
+        username = (request.form.get("username") or "").strip()
+        nickname = (request.form.get("nickname") or "").strip() or username
+        password = request.form.get("password") or ""
+        password2 = request.form.get("password2") or ""
+        invite = (request.form.get("invite") or "").strip()
+
+        # 校验账户名：3-32 位字母、数字或下划线。
+        if not (3 <= len(username) <= 32) or not username.replace("_", "").isalnum():
+            error = "管理员账户名需为 3-32 位字母、数字或下划线。"
+        elif len(password) < 8:
+            error = "密码至少 8 位，建议使用字母与数字组合。"
+        elif password != password2:
+            error = "两次输入的密码不一致。"
+        elif invite and invite != app.config.get("SETUP_INVITE", ""):
+            error = "初始化口令不正确。"
+        elif get_db().execute("SELECT 1 FROM users WHERE username=?", (username,)).fetchone():
+            error = "该账户名已被占用。"
+        else:
+            db = get_db()
+            db.execute(
+                "INSERT INTO users (username, password_hash, nickname, hue, wallet_cents, is_admin) "
+                "VALUES (?,?,?,?,?,1)",
+                (username, generate_password_hash(password), nickname,
+                 secrets.randbelow(360), 0))
+            db.commit()
+            session["uid"] = db.execute("SELECT id FROM users WHERE username=?", (username,)).fetchone()["id"]
+            flash("初始化完成！管理员账户「{}」已创建。".format(username), "success")
+            return redirect(url_for("index"))
+    return render_template("setup.html", error=error,
+                           username=request.form.get("username", ""),
+                           nickname=request.form.get("nickname", ""),
+                           has_invite=bool(app.config.get("SETUP_INVITE", "")))
+
+
 @app.route("/login", methods=["GET", "POST"])
 def login():
+    """用户登录页与登录处理。
+    """
     if request.method == "POST":
         username = (request.form.get("username") or "").strip()
         user = get_db().execute("SELECT * FROM users WHERE username=?", (username,)).fetchone()
@@ -5420,6 +5893,8 @@ def login():
 
 @app.route("/register", methods=["GET", "POST"])
 def register():
+    """用户注册页与注册处理。
+    """
     if request.method == "POST":
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""
@@ -5450,27 +5925,37 @@ def register():
 
 @app.route("/logout", methods=["POST"])
 def logout():
+    """退出登录。
+    """
     session.pop("uid", None)
     return redirect(url_for("index"))
 
 
 @app.errorhandler(403)
 def forbidden(_e):
+    """403 错误页。
+    """
     return render_template("error.html", code=403, message="你没有权限访问该页面。"), 403
 
 
 @app.errorhandler(404)
 def not_found(_e):
+    """404 错误页。
+    """
     return render_template("error.html", code=404, message="抱歉！处理您的请求时发生了错误：找不到该页面。"), 404
 
 
 @app.errorhandler(400)
 def bad_request(e):
+    """400 错误页。
+    """
     return render_template("error.html", code=400, message=getattr(e, "description", "请求无效。")), 400
 
 
 @app.errorhandler(413)
 def too_large(_e):
+    """413 上传过大错误页。
+    """
     flash("上传内容过大。版本包单个文件上限为 2GB，图片与视频请参考各自的大小限制。", "error")
     return redirect(request.referrer or url_for("partner_dashboard"))
 
