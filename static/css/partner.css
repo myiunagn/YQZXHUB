@@ -316,7 +316,7 @@ input[type="checkbox"] { accent-color: #fff; }
 .need { display: inline-block; margin-left: 6px; background: #444; color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; }
 .media_card form, .inline_upload { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .media_card input[type="file"], .inline_upload input[type="file"] { color: var(--text-dim); font-size: 12px; max-width: 100%; }
-.media_sub { margin: 18px 0 6px; font-size: 15px; color: var(--text-bright); }
+.media_sub { margin: 26px 0 14px; font-size: 15px; color: var(--text-dim); font-weight: 600; letter-spacing: .5px; }
 .shot_row { display: flex; flex-wrap: wrap; gap: 10px; margin: 8px 0 12px; }
 .shot_item { width: 180px; }
 .media_video, .app_trailer { width: 100%; max-height: 360px; background: #000; border-radius: var(--radius); }
@@ -897,13 +897,13 @@ input[type="checkbox"] { accent-color: #fff; }
 .store_preview { background: var(--grad-panel-2); border: 1px solid var(--border); }
 
 /* ============================================================
-   图片上传区：分组卡片 + 当前/示例并排（仿 TapTap 开发者后台）
+   图片上传区：一张大图 + 一个大标题，纵向依次排列（不再挤压）
    ============================================================ */
-.up_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 12px 0; }
-.up_grid_3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 1080px) { .up_grid_3 { grid-template-columns: 1fr 1fr; } }
+/* 每个素材独占一整行，逐块向下排布 */
+.up_grid, .up_grid_3 {
+  display: flex; flex-direction: column; gap: 24px; margin: 20px 0;
+}
 @media (max-width: 760px) {
-  .up_grid, .up_grid_3 { grid-template-columns: 1fr; }
   .up_pair { grid-template-columns: 1fr !important; }
 }
 
@@ -911,25 +911,30 @@ input[type="checkbox"] { accent-color: #fff; }
   background: var(--grad-panel-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 14px;
+  padding: 20px 24px 22px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 16px;
 }
-.up_card_head { display: flex; flex-direction: column; gap: 2px; }
-.up_card_title { color: var(--text-bright); font-size: 14px; font-weight: 600; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.up_card_spec { color: var(--text-dim); font-size: 12px; line-height: 1.5; }
+.up_card_head { display: flex; flex-direction: column; gap: 5px; }
+/* 大标题：字号更大、纯白加粗，作为每个区块的视觉主角 */
+.up_card_title {
+  color: #fff; font-size: 21px; font-weight: 700; line-height: 1.3;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 12px;
+}
+.up_card_spec { color: var(--text-dim); font-size: 13px; line-height: 1.5; }
 .up_card .need, .up_card .up_optional {
   display: inline-block; margin-left: 0; background: var(--grad-white-btn); color: #111;
-  font-size: 11px; font-weight: 700; padding: 1px 8px; border-radius: 8px;
+  font-size: 11px; font-weight: 700; padding: 2px 10px; border-radius: 8px;
 }
 .up_card .up_optional { background: #3a3a3a; color: #cfcfcf; }
 
-.up_pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.up_figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+/* 当前图为主（占更大宽度），示例图作为参考放在一侧 */
+.up_pair { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.up_figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .up_figure figcaption {
-  color: var(--text-dim); font-size: 12px; display: flex; flex-direction: column; gap: 2px;
-  min-height: 32px;
+  color: var(--text-dim); font-size: 13px; display: flex; flex-direction: column; gap: 3px;
+  min-height: 34px;
 }
 .up_figure .up_file { color: #cfcfcf; font-size: 11px; word-break: break-all; }
 .up_example figcaption { color: #bdbdbd; }
@@ -940,7 +945,7 @@ input[type="checkbox"] { accent-color: #fff; }
   width: 100%;
   background: #0c0c0c;
   border: 1px solid var(--border-soft);
-  border-radius: 10px;
+  border-radius: 12px;
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -961,8 +966,8 @@ input[type="checkbox"] { accent-color: #fff; }
 .up_shot .btn_ghost { padding: 3px 8px; font-size: 11px; background: rgba(0, 0, 0, .75); }
 .up_video video { width: 100%; height: 100%; object-fit: contain; background: #000; }
 
-.up_actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.up_actions form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.up_actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.up_actions form { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .up_actions input[type="file"] { color: var(--text-dim); font-size: 12px; max-width: 100%; }
 
 /* ============================================================
