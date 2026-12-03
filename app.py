@@ -1,5 +1,6 @@
 """YQZXHUB NEXT 游戏商店 —— 仿 Steam 商店界面与功能的 Flask 1.1 应用（Python 3.7）。"""
 import functools
+import hashlib
 import io
 import json
 import math
@@ -25,6 +26,7 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 app = Flask(__name__)
 BUILD_MAX_BYTES = 2 * 1024 * 1024 * 1024  # 版本管理：单个文件包上限 2GB
+CLOUD_VERSION_KEEP = 5  # 云存档：每个存档保留的历史版本数量
 app.config.update(
     SECRET_KEY=os.environ.get("SECRET_KEY") or "dev-change-me-yqzx",
     DATABASE=os.path.join(BASE_DIR, "store.db"),
@@ -208,6 +210,165 @@ def add_points(db, uid, delta, reason):
     """
     db.execute("UPDATE users SET wallet_cents = wallet_cents + ? WHERE id=?", (delta, uid))
     db.execute("INSERT INTO point_log (user_id, delta, reason) VALUES (?,?,?)", (uid, delta, reason))
+
+
+# ---------------------------------------------------------------- 站点设置 / 权限开关 / 等级经验
+# 首页板块定义：管理员可在后台设置显隐与排序，key 与 index.html 的板块一一对应。
+HOME_SECTIONS = [
+    ("featured", "精选轮播"), ("recommended", "为你推荐"), ("event_banner", "活动横幅"),
+    ("points_home", "点数商店精选"), ("specials", "折扣与活动"), ("tags", "热门分类"),
+    ("new", "新品与热门"), ("tabs", "分类标签页"), ("categories", "分类磁贴"),
+    ("software", "软件专区"),
+]
+# 权限开关定义：(key, 名称, 默认是否开启)。管理员可在后台一键关闭对应功能。
+PERMISSION_FLAGS = [
+    ("web_download", "网页端游戏下载", True),
+    ("client_download", "客户端安装包下载", True),
+    ("client_api", "客户端 API（/api/client）", True),
+    ("yqzxwork_api", "yqzxhubwork API", True),
+    ("registration", "用户注册", True),
+    ("community", "社区发帖与回复", True),
+    ("reviews", "游戏评测发布", True),
+    ("points_shop", "点数商店兑换", True),
+    ("developer_apply", "开发者入驻申请", True),
+]
+# 默认主题样式：黑白灰简洁风格，管理员可覆盖 accent 与圆角等。
+DEFAULT_THEME = {"accent": "#ffffff", "radius": 12, "bg_page": "#0d0d0d"}
+# 默认积分/经验规则，对应需求：登录100、发评论50、社区发文200、游戏被下载400（给开发者）；
+# 签到50、连签100；评论与社区每日经验上限200；200 经验升 1 级。经验来源默认与点数一致。
+DEFAULT_POINTS_RULES = {
+    "login": 100, "review": 50, "reply": 50, "topic": 200, "download_dev": 400,
+    "signin": 50, "signin_streak": 100,
+    "exp_login": 100, "exp_review": 50, "exp_reply": 50, "exp_topic": 200,
+    "exp_download_dev": 400, "exp_signin": 50, "exp_signin_streak": 100,
+    "exp_per_level": 200, "daily_exp_cap": 200,
+}
+
+
+def get_setting(key, default=""):
+    """读取一个站点设置项；不存在时返回默认值。"""
+    row = get_db().execute("SELECT value FROM site_settings WHERE key=?", (key,)).fetchone()
+    return row[0] if row is not None else default
+
+
+def set_setting(key, value):
+    """写入一个站点设置项（upsert）。"""
+    get_db().execute(
+        "INSERT INTO site_settings (key, value) VALUES (?,?) "
+        "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (key, str(value)))
+
+
+def get_json_setting(key, default):
+    """读取 JSON 类型的站点设置，解析失败时返回默认值。"""
+    raw = get_setting(key, "")
+    if not raw:
+        return default
+    try:
+        return json.loads(raw)
+    except (ValueError, TypeError):
+        return default
+
+
+def permission_enabled(name):
+    """判断某个权限开关是否开启：未配置时按 PERMISSION_FLAGS 的默认值。"""
+    flags = get_json_setting("permissions", {})
+    if name in flags:
+        return bool(flags[name])
+    for key, _label, default in PERMISSION_FLAGS:
+        if key == name:
+            return default
+    return True
+
+
+def points_rules():
+    """返回积分/经验规则，管理员覆盖项与默认值合并。"""
+    rules = dict(DEFAULT_POINTS_RULES)
+    custom = get_json_setting("points_rules", {})
+    if isinstance(custom, dict):
+        for key in rules:
+            try:
+                rules[key] = int(custom[key])
+            except (KeyError, TypeError, ValueError):
+                pass
+    return rules
+
+
+def active_home_sections():
+    """返回首页启用的板块 key 列表（保持管理员设定的顺序）。"""
+    configured = get_json_setting("home_sections", [])
+    keys = [k for k, _ in HOME_SECTIONS]
+    if not isinstance(configured, list) or not configured:
+        return keys
+    return [k for k in configured if k in keys]
+
+
+def theme_css():
+    """根据管理员主题设置生成覆盖 :root 变量的 CSS 文本。"""
+    theme = get_json_setting("theme", {})
+    if not isinstance(theme, dict):
+        return ""
+    accent = str(theme.get("accent") or "").strip()
+    radius = theme.get("radius")
+    bg_page = str(theme.get("bg_page") or "").strip()
+    # 仅接受安全颜色值，避免注入。
+    safe_color = re.compile(r"^#[0-9a-fA-F]{3,8}$")
+    parts = []
+    if safe_color.match(accent):
+        parts.append("--accent:%s" % accent)
+    if safe_color.match(bg_page):
+        parts.append("--bg-page:%s" % bg_page)
+    try:
+        radius = int(radius)
+        if 0 <= radius <= 40:
+            parts.append("--radius:%dpx" % radius)
+    except (TypeError, ValueError):
+        pass
+    return ":root{%s}" % "".join(parts) if parts else ""
+
+
+def add_exp(db, uid, delta, reason, community=False):
+    """给用户增加经验值并记录流水。
+    community=True 时受“评论/社区每日经验上限”约束，超出部分自动截断。
+    """
+    if not uid or not delta:
+        return 0
+    if community:
+        rules = points_rules()
+        cap = rules["daily_exp_cap"]
+        used = db.execute(
+            "SELECT COALESCE(SUM(delta),0) FROM exp_log WHERE user_id=? "
+            "AND reason IN ('发评论','社区回复','社区发文') "
+            "AND substr(created_at,1,10)=date('now','localtime')", (uid,)).fetchone()[0]
+        delta = min(delta, max(0, cap - int(used)))
+        if delta <= 0:
+            return 0
+    db.execute("INSERT INTO exp_log (user_id, delta, reason) VALUES (?,?,?)", (uid, delta, reason))
+    db.execute("UPDATE users SET exp=exp+? WHERE id=?", (delta, uid))
+    recalc_level(db, uid)
+    return delta
+
+
+def recalc_level(db, uid):
+    """按经验值重算用户等级：200 经验升 1 级（每级经验可在后台配置）。"""
+    rules = points_rules()
+    per = max(1, rules["exp_per_level"])
+    exp = db.execute("SELECT exp FROM users WHERE id=?", (uid,)).fetchone()
+    if exp is None:
+        return 1
+    level = 1 + int(exp[0] or 0) // per
+    db.execute("UPDATE users SET level=? WHERE id=?", (level, uid))
+    return level
+
+
+def level_info(user):
+    """返回 (等级, 当前级进度 0~1, 等级颜色)，供个人页与客户端复用。"""
+    rules = points_rules()
+    per = max(1, rules["exp_per_level"])
+    exp = int(user["exp"] if "exp" in user.keys() else 0)
+    level = 1 + exp // per
+    progress = min(1.0, max(0.0, (exp % per) / float(per)))
+    color = LEVEL_COLORS[(level - 1) % len(LEVEL_COLORS)]
+    return level, progress, color
 
 
 POINT_KINDS = [
@@ -614,6 +775,16 @@ def load_user():
         token = request.form.get("csrf") or request.headers.get("X-CSRF-Token")
         if token != session["csrf"]:
             abort(400, "CSRF 校验失败，请刷新页面重试。")
+    # 权限开关：客户端 API / yqzxhubwork API 被管理员关闭时统一返回 503。
+    try:
+        if request.path.startswith("/api/client/") and not permission_enabled("client_api"):
+            return jsonify(ok=False, error="管理员已关闭客户端 API。"), 503
+        if (request.path.startswith("/api/yqzxwork/") or request.path.startswith("/api/yqzxhubwork/")) \
+                and not permission_enabled("yqzxwork_api"):
+            return jsonify(ok=False, error="管理员已关闭 yqzxhubwork API。"), 503
+    except Exception:
+        # 首次初始化或迁移中的容错：数据库不可用时跳过开关检查。
+        pass
     _touch_presence()
 
 
@@ -668,6 +839,9 @@ def inject_globals():
         my_profile_bg=equipped_token(g.user, "zybg") if g.user else None,
         my_emoticon=equipped_token(g.user, "bq") if g.user else None,
         my_frame_token=equipped_token(g.user, "txk") if g.user else None,
+        theme_css=theme_css,
+        permission_enabled=permission_enabled,
+        active_home_sections=active_home_sections,
     )
 
 
@@ -895,22 +1069,35 @@ def index():
         ("free", "全部免费", query_games("coming_soon=0", order="sales DESC", limit=10)),
     ]
     software = query_games("product_type='software' AND coming_soon=0", order="sales DESC", limit=8)
-    # 点数商店首页精选：从四类 token 资源 + 全站背景中各取前几项
+    # 点数商店首页精选：优先使用管理员在站点设置里指定的物品编号（code）。
     point_picks = []
-    for folder in ("tx", "zybg", "bq", "txk"):
-        for it in load_token_items(folder)[:2]:
+    picks = get_json_setting("point_picks", [])
+    if isinstance(picks, list) and picks:
+        by_code = {it["code"]: it for it in load_shop_items()}
+        for code in picks:
+            it = by_code.get(code)
+            if it:
+                point_picks.append({
+                    "id": it["id"], "name": it["name"], "kind": it["kind"],
+                    "category": it.get("category") or "通用",
+                    "cost": it["price"], "image_url": it["url"],
+                })
+    if not point_picks:
+        # 管理员未指定时回退到默认：四类 token 资源 + 全站背景各取前几项。
+        for folder in ("tx", "zybg", "bq", "txk"):
+            for it in load_token_items(folder)[:2]:
+                point_picks.append({
+                    "id": it["id"], "name": it["name"], "kind": it["kind"],
+                    "category": it.get("category") or "通用",
+                    "cost": it["price"], "image_url": it["url"],
+                })
+        for bg in load_backgrounds()[:2]:
             point_picks.append({
-                "id": it["id"], "name": it["name"], "kind": it["kind"],
-                "category": it.get("category") or "通用",
-                "cost": it["price"], "image_url": it["url"],
+                "id": bg["id"], "name": bg["name"], "kind": "background",
+                "category": bg.get("category") or "通用",
+                "cost": bg["price"], "image_url": bg["url"],
             })
-    for bg in load_backgrounds()[:2]:
-        point_picks.append({
-            "id": bg["id"], "name": bg["name"], "kind": "background",
-            "category": bg.get("category") or "通用",
-            "cost": bg["price"], "image_url": bg["url"],
-        })
-    point_picks = point_picks[:4]
+        point_picks = point_picks[:4]
     promos = live_promotions()
     recommended = []
     if g.user:
@@ -1004,8 +1191,10 @@ def post_review(gid):
     else:
         db.execute("INSERT INTO reviews (user_id, game_id, recommended, body) VALUES (?,?,?,?)",
                    (g.user["id"], gid, rec, body))
-        add_points(db, g.user["id"], 80, "发布评测")
-        flash("你的评测已发布，获得 80 点。", "success")
+        rules = points_rules()
+        add_points(db, g.user["id"], rules["review"], "发评论")
+        add_exp(db, g.user["id"], rules["exp_review"], "发评论", community=True)
+        flash("你的评测已发布，获得 {} 点。".format(rules["review"]), "success")
     db.execute("UPDATE games SET {0}={0}+1 WHERE id=?".format("positive" if rec else "negative"), (gid,))
     db.commit()
     return redirect(url_for("game_page", gid=gid) + "#reviews")
@@ -1231,23 +1420,57 @@ def wallet():
             "SELECT i.name, i.kind, i.hue FROM point_inventory inv JOIN point_items i ON i.id=inv.item_id "
             "WHERE inv.user_id=? ORDER BY inv.acquired_at DESC", (g.user["id"],)):
         owned_items.append({"name": r["name"], "kind": r["kind"], "image_url": ""})
+    lvl, prog, lvl_color = level_info(g.user)
     return render_template("wallet.html", history=history, log=log, owned_items=owned_items,
-                           claimed_today=_claimed_today(db, g.user["id"]))
+                           claimed_today=_claimed_today(db, g.user["id"]),
+                           rules=points_rules(), exp=int(g.user["exp"] if "exp" in g.user.keys() else 0),
+                           level=lvl, level_progress=prog, level_color=lvl_color,
+                           streak=int(g.user["signin_streak"] if "signin_streak" in g.user.keys() else 0))
 
 
 @app.route("/points/claim", methods=["POST"])
 @login_required
 def claim_points():
-    """处理请求 /points/claim。
-    """
+    """处理请求 /points/claim：签到奖励点数与经验，连续签到有额外奖励。"""
     db = get_db()
     if _claimed_today(db, g.user["id"]):
         flash("今天已经签到过了。", "info")
     else:
-        add_points(db, g.user["id"], 100, "每日签到")
+        rules = points_rules()
+        today = date.today()
+        streak = _apply_signin(db, g.user["id"], rules)
+        msg = "签到成功，获得 {} 点、{} 经验。".format(rules["signin"], rules["exp_signin"])
+        if streak > 1:
+            msg += " 连续签到 {} 天，额外获得 {} 点、{} 经验！".format(
+                streak, rules["signin_streak"], rules["exp_signin_streak"])
         db.commit()
-        flash("签到成功，获得 100 点。", "success")
+        flash(msg, "success")
     return redirect(url_for("wallet"))
+
+
+def _apply_signin(db, uid, rules):
+    """执行签到：写入签到流水，按连签天数发放点数与经验，返回连签天数。"""
+    today = date.today()
+    user = db.execute("SELECT last_signin_date, signin_streak FROM users WHERE id=?", (uid,)).fetchone()
+    last = user["last_signin_date"] if user else ""
+    streak = 1
+    if last:
+        try:
+            gap = (today - date.fromisoformat(last)).days
+        except ValueError:
+            gap = 99
+        if gap == 1:
+            streak = int(user["signin_streak"] or 0) + 1
+        elif gap > 1:
+            streak = 1
+    add_points(db, uid, rules["signin"], "每日签到")
+    add_exp(db, uid, rules["exp_signin"], "每日签到")
+    if streak > 1:
+        add_points(db, uid, rules["signin_streak"], "连续签到奖励")
+        add_exp(db, uid, rules["exp_signin_streak"], "连续签到奖励")
+    db.execute("UPDATE users SET last_signin_date=?, signin_streak=? WHERE id=?",
+               (today.isoformat(), streak, uid))
+    return streak
 
 
 @app.route("/points/shop")
@@ -1281,9 +1504,27 @@ def points_shop():
             equipped_id = (g.user[field] if field in g.user.keys() else "") if g.user else ""
             it["equipped"] = it["id"] == equipped_id
         it["free"] = it["price"] <= 0
+    # 按游戏/系列分类分组：每个分类一整排（模板中横向滑动卡片）。
+    groups = []
+    group_map = {}
+    for it in items:
+        c = it.get("category") or "通用"
+        if c not in group_map:
+            group_map[c] = {"category": c, "items": []}
+            groups.append(group_map[c])
+        group_map[c]["items"].append(it)
+    # 管理员指定的顶部推荐（按 code 顺序）。
+    featured_codes = get_json_setting("shop_featured", [])
+    featured = []
+    if isinstance(featured_codes, list) and featured_codes and not category:
+        by_code = {it["code"]: it for it in items}
+        for code in featured_codes:
+            if code in by_code:
+                featured.append(by_code[code])
     return render_template("points_shop.html", category=category, categories=categories,
                            kind=kind, kind_labels=KIND_LABELS,
-                           items=items, owned_tokens=owned_tokens, owned_backgrounds=owned_bgs)
+                           items=items, groups=groups, featured=featured,
+                           owned_tokens=owned_tokens, owned_backgrounds=owned_bgs)
 
 
 @app.route("/points/background/<bg_id>/redeem", methods=["POST"])
@@ -2352,10 +2593,9 @@ def _profile_page_context(user, is_own):
                          "ORDER BY r.created_at DESC LIMIT 5", (user["id"],)).fetchall()
     review_count = db.execute("SELECT COUNT(*) FROM reviews WHERE user_id=?", (user["id"],)).fetchone()[0]
     wish_count = db.execute("SELECT COUNT(*) FROM wishlist WHERE user_id=?", (user["id"],)).fetchone()[0]
-    level_float = 1 + stats[0] / 2.0 + review_count
-    level = int(level_float)
-    level_progress = min(1.0, max(0.0, level_float - level))
-    level_color = LEVEL_COLORS[(level - 1) % len(LEVEL_COLORS)]
+    # 等级按经验值计算：200 经验升 1 级（规则管理员可配置）。
+    level, level_progress, level_color = level_info(user)
+    user_exp = int(user["exp"] if "exp" in user.keys() else 0)
     # Steam 风格个人页：好友列表与愿望单展示
     friend_rows = db.execute(
         "SELECT u.id, u.username, u.nickname, u.last_seen, u.frame, u.is_admin "
@@ -2407,7 +2647,7 @@ def _profile_page_context(user, is_own):
         owned_token_groups[folder] = [by_id[i] for i in owned_ids if i in by_id]
     return dict(profile=user, game_count=stats[0], hours=stats[1] / 60.0,
                 recent=recent, reviews=reviews, review_count=review_count, wish_count=wish_count,
-                level=level, level_progress=level_progress, level_color=level_color,
+                level=level, level_progress=level_progress, level_color=level_color, user_exp=user_exp,
                 presence=_presence_status(user), equipped_bg=equipped_bg,
                 owned_bg_list=owned_bg_list, frame_choices=frame_choices,
                 owned_token_groups=owned_token_groups,
@@ -2508,6 +2748,9 @@ def _topic_query(gid=None):
 def community():
     """处理请求 /community。
     """
+    if not permission_enabled("community"):
+        flash("管理员已关闭社区功能。", "info")
+        return redirect(url_for("index"))
     db = get_db()
     section = request.args.get("section") or "discuss"
     if section not in ("discuss", "guides", "workshop"):
@@ -2549,10 +2792,15 @@ def topic_new():
     if len(title) < 2 or len(body) < 5:
         flash("标题至少 2 个字，正文至少 5 个字。", "error")
         return redirect(url_for("community", section="discuss", gid=gid))
-    cur = get_db().execute(
+    db = get_db()
+    cur = db.execute(
         "INSERT INTO topics (game_id, user_id, title, body) VALUES (?,?,?,?)",
         (gid, g.user["id"], title, body))
-    get_db().commit()
+    rules = points_rules()
+    add_points(db, g.user["id"], rules["topic"], "社区发文")
+    add_exp(db, g.user["id"], rules["exp_topic"], "社区发文", community=True)
+    db.commit()
+    flash("发帖成功，获得 {} 点。".format(rules["topic"]), "success")
     return redirect(url_for("topic_page", tid=cur.lastrowid))
 
 
@@ -2574,6 +2822,9 @@ def topic_page(tid):
             flash("回复至少 2 个字。", "error")
         else:
             db.execute("INSERT INTO topic_posts (topic_id, user_id, body) VALUES (?,?,?)", (tid, g.user["id"], body))
+            rules = points_rules()
+            add_points(db, g.user["id"], rules["reply"], "社区回复")
+            add_exp(db, g.user["id"], rules["exp_reply"], "社区回复", community=True)
             db.commit()
             return redirect(url_for("topic_page", tid=tid))
     posts = db.execute(
@@ -2755,13 +3006,27 @@ def _save_media_upload(gid, kind, storage):
     return True
 
 
+def can_manage_game(gid, uid=None):
+    """判断用户是否可管理应用：本人拥有，或被拥有者共享（团队协作者）。"""
+    uid = uid or (g.user["id"] if g.user else 0)
+    if not uid:
+        return False
+    db = get_db()
+    if db.execute("SELECT 1 FROM games WHERE id=? AND owner_id=?", (gid, uid)).fetchone():
+        return True
+    return db.execute(
+        "SELECT 1 FROM game_shares WHERE game_id=? AND user_id=? AND status='accepted'",
+        (gid, uid)).fetchone() is not None
+
+
 def get_owned_game(gid):
-    """获取当前用户拥有的应用，否则 404。"""
-    row = get_db().execute("SELECT {} FROM games WHERE id=? AND owner_id=?".format(GAME_COLS),
-                           (gid, g.user["id"])).fetchone()
-    if row is None:
-        abort(404)
-    return game_view(row)
+    """获取当前用户可管理的应用（拥有或共享），否则 404。"""
+    db = get_db()
+    if can_manage_game(gid):
+        row = db.execute("SELECT {} FROM games WHERE id=?".format(GAME_COLS), (gid,)).fetchone()
+        if row is not None:
+            return game_view(row)
+    abort(404)
 
 
 def _save_store_fields(gid, quiet=False):
@@ -3121,6 +3386,61 @@ def partner_new_app():
         flash("应用「{}」已创建，请完善商店页面。".format(name), "success")
         return redirect(url_for("partner_app_store", gid=cur.lastrowid))
     return render_template("partner/app_new.html", name="", product_type="game", developers=developers, developer_id=None)
+
+
+# ---------------------------------------------------------------- 团队应用共享
+@app.route("/partner/app/<int:gid>/share", methods=["GET", "POST"])
+@login_required
+def partner_app_share(gid):
+    """把应用共享给其他已认证开发者：团队协作者可共同管理这一个应用。"""
+    db = get_db()
+    game = db.execute("SELECT id, name, owner_id FROM games WHERE id=?", (gid,)).fetchone()
+    if game is None or game["owner_id"] != g.user["id"]:
+        abort(404)
+    if request.method == "POST":
+        try:
+            uid = int(request.form.get("member") or 0)
+        except (TypeError, ValueError):
+            uid = 0
+        # 只能共享给已通过认证的开发者（个人开发者或团队成员）。
+        candidate = db.execute(
+            "SELECT 1 FROM developers WHERE owner_id=? AND status='approved'", (uid,)).fetchone()
+        if uid == g.user["id"]:
+            flash("不能把应用共享给自己。", "error")
+        elif candidate is None:
+            flash("只能共享给已通过管理员认证的开发者。", "error")
+        else:
+            db.execute(
+                "INSERT INTO game_shares (game_id, user_id, role, status) VALUES (?,?, 'editor', 'accepted') "
+                "ON CONFLICT(game_id, user_id) DO UPDATE SET status='accepted'",
+                (gid, uid))
+            db.commit()
+            flash("应用已共享给该开发者，对方现在可以共同管理此应用。", "success")
+        return redirect(url_for("partner_app_share", gid=gid))
+    shares = db.execute(
+        "SELECT s.*, u.nickname, u.username FROM game_shares s JOIN users u ON u.id=s.user_id "
+        "WHERE s.game_id=? ORDER BY s.id", (gid,)).fetchall()
+    # 可共享的候选：已认证、且尚未共享、不是自己的开发者。
+    candidates = db.execute(
+        "SELECT DISTINCT u.id, u.nickname, u.username FROM developers d JOIN users u ON u.id=d.owner_id "
+        "WHERE d.status='approved' AND u.id!=? "
+        "AND u.id NOT IN (SELECT user_id FROM game_shares WHERE game_id=?) "
+        "ORDER BY u.nickname COLLATE NOCASE", (g.user["id"], gid)).fetchall()
+    return render_template("partner/app_share.html", game=game, shares=shares, candidates=candidates)
+
+
+@app.route("/partner/app/<int:gid>/share/<int:uid>/remove", methods=["POST"])
+@login_required
+def partner_app_share_remove(gid, uid):
+    """撤销某个开发者对应用的共享访问权限。"""
+    db = get_db()
+    game = db.execute("SELECT owner_id FROM games WHERE id=?", (gid,)).fetchone()
+    if game is None or game["owner_id"] != g.user["id"]:
+        abort(404)
+    db.execute("DELETE FROM game_shares WHERE game_id=? AND user_id=?", (gid, uid))
+    db.commit()
+    flash("已撤销该开发者的应用共享权限。", "success")
+    return redirect(url_for("partner_app_share", gid=gid))
 
 
 @app.route("/partner/app/<int:gid>")
@@ -3950,15 +4270,37 @@ def client_download():
 @app.route("/library/<int:gid>/download")
 @login_required
 def library_download(gid):
-    """处理请求 /library/<int:gid>/download。
-    """
+    """处理请求 /library/<int:gid>/download：受网页下载权限开关控制。"""
+    if not permission_enabled("web_download"):
+        flash("管理员已关闭网页下载功能，请使用客户端获取应用。", "info")
+        return redirect(url_for("library"))
     if gid not in owned_ids():
         abort(403)
-    build = current_build_row(get_db(), gid)
+    db = get_db()
+    build = current_build_row(db, gid)
     if build is None:
         flash("这款游戏还没有可下载的默认分支构建。", "info")
         return redirect(url_for("library"))
+    # 游戏被下载：给开发者一次性奖励点数与经验（按 下载者+游戏 去重，防止刷分）。
+    _reward_download(db, gid, g.user["id"])
     return _send_build(build)
+
+
+def _reward_download(db, gid, downloader_id):
+    """应用被下载时给开发者发放一次性点数/经验奖励，每个用户每个应用仅计一次。"""
+    game = db.execute("SELECT owner_id, developer_id FROM games WHERE id=?", (gid,)).fetchone()
+    if game is None:
+        return
+    dev_id = game["owner_id"]
+    if not dev_id or dev_id == downloader_id:
+        return
+    reason = "应用下载奖励:{}:{}".format(gid, downloader_id)
+    if db.execute("SELECT 1 FROM point_log WHERE user_id=? AND reason=?", (dev_id, reason)).fetchone():
+        return
+    rules = points_rules()
+    add_points(db, dev_id, rules["download_dev"], reason)
+    add_exp(db, dev_id, rules["exp_download_dev"], "应用被下载")
+    db.commit()
 
 
 @app.route("/partner/app/<int:gid>/promotion", methods=["GET", "POST"])
@@ -4110,6 +4452,52 @@ def partner_app_sdk(gid):
     return render_template("partner/app_sdk.html", game=gm, settings=settings, saves=saves)
 
 
+# ---------------------------------------------------------------- 成就管理
+@app.route("/partner/app/<int:gid>/achievements", methods=["GET", "POST"])
+@login_required
+def partner_app_achievements(gid):
+    """开发者为应用配置成就；玩家通过 yqzxhubwork API 解锁。"""
+    gm = get_owned_game(gid)
+    db = get_db()
+    if request.method == "POST":
+        action = request.form.get("action") or "create"
+        aid = request.form.get("aid", type=int)
+        if action == "delete" and aid:
+            db.execute("DELETE FROM achievements WHERE id=? AND game_id=?", (aid, gid))
+            db.execute("DELETE FROM user_achievements WHERE achievement_id=?", (aid,))
+            db.commit()
+            flash("成就已删除。", "success")
+            return redirect(url_for("partner_app_achievements", gid=gid))
+        code = re.sub(r"[^A-Za-z0-9_-]", "", (request.form.get("code") or "").strip())[:40]
+        name = (request.form.get("name") or "").strip()[:60]
+        description = (request.form.get("description") or "").strip()[:200]
+        icon = (request.form.get("icon") or "").strip()[:60] or "🏆"
+        try:
+            points = max(0, int(request.form.get("points", 0)))
+            exp = max(0, int(request.form.get("exp", 0)))
+        except (TypeError, ValueError):
+            points, exp = 0, 0
+        if not code or len(name) < 1:
+            flash("请填写成就编号与名称。", "error")
+            return redirect(url_for("partner_app_achievements", gid=gid))
+        if db.execute("SELECT 1 FROM achievements WHERE game_id=? AND code=? AND id!=?",
+                      (gid, code, aid or 0)).fetchone():
+            flash("该成就编号已存在。", "error")
+            return redirect(url_for("partner_app_achievements", gid=gid))
+        if action == "edit" and aid:
+            db.execute("UPDATE achievements SET code=?, name=?, description=?, icon=?, points=?, exp=? "
+                       "WHERE id=? AND game_id=?", (code, name, description, icon, points, exp, aid, gid))
+            flash("成就已更新。", "success")
+        else:
+            db.execute("INSERT INTO achievements (game_id, code, name, description, icon, points, exp) "
+                       "VALUES (?,?,?,?,?,?,?)", (gid, code, name, description, icon, points, exp))
+            flash("成就已创建。", "success")
+        db.commit()
+        return redirect(url_for("partner_app_achievements", gid=gid))
+    achievements = db.execute("SELECT * FROM achievements WHERE game_id=? ORDER BY id", (gid,)).fetchall()
+    return render_template("partner/app_achievements.html", game=gm, achievements=achievements)
+
+
 def _require_client(appid):
     """内部辅助函数：require client。
     """
@@ -4214,12 +4602,20 @@ def _cloud_list_for(appid, user_id):
     settings = ensure_sdk(get_db(), appid)
     if not settings["cloud_enabled"]:
         return jsonify(ok=False, error="此应用未开启云存档。"), 403
-    files = get_db().execute(
+    db = get_db()
+    files = db.execute(
         "SELECT name, size, updated_at FROM cloud_saves WHERE game_id=? AND user_id=? ORDER BY name",
         (appid, user_id)).fetchall()
     used = sum(f["size"] for f in files)
+    result = []
+    for f in files:
+        vcount = db.execute(
+            "SELECT COUNT(*) FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=?",
+            (appid, user_id, f["name"])).fetchone()[0]
+        result.append({"name": f["name"], "bytes": f["size"], "updated_at": f["updated_at"],
+                       "versions": vcount})
     return jsonify(ok=True, root=settings["cloud_root"], quota=settings["cloud_quota"], used=used,
-                   files=[{"name": f["name"], "bytes": f["size"], "updated_at": f["updated_at"]} for f in files])
+                   files=result)
 
 
 def _cloud_file_for(appid, user_id, name):
@@ -4240,9 +4636,11 @@ def _cloud_file_for(appid, user_id, name):
             return jsonify(ok=False, error="存档不存在。"), 404
         resp = Response(item["body"], mimetype="application/octet-stream")
         resp.headers["X-YQZX-Updated"] = item["updated_at"]
+        resp.headers["ETag"] = '"{}"'.format(hashlib.md5(item["body"]).hexdigest())
         return resp
     if request.method == "DELETE":
         db.execute("DELETE FROM cloud_saves WHERE game_id=? AND user_id=? AND name=?", (appid, user_id, safe))
+        db.execute("DELETE FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=?", (appid, user_id, safe))
         db.commit()
         return jsonify(ok=True, deleted=safe)
     body = request.get_data(cache=False) or b""
@@ -4254,13 +4652,27 @@ def _cloud_file_for(appid, user_id, name):
         (appid, user_id, safe)).fetchone()[0]
     if used + len(body) > settings["cloud_quota"]:
         return jsonify(ok=False, error="超出云存档配额。"), 413
+    # 覆盖前把旧版本归档（最多保留 5 个历史版本），支持客户端回滚。
+    old = db.execute(
+        "SELECT body, size FROM cloud_saves WHERE game_id=? AND user_id=? AND name=?",
+        (appid, user_id, safe)).fetchone()
+    if old is not None:
+        next_ver = db.execute(
+            "SELECT COALESCE(MAX(version),0)+1 FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=?",
+            (appid, user_id, safe)).fetchone()[0]
+        db.execute(
+            "INSERT INTO cloud_save_versions (game_id, user_id, name, version, body, size) VALUES (?,?,?,?,?,?)",
+            (appid, user_id, safe, next_ver, old["body"], old["size"]))
+        db.execute(
+            "DELETE FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=? AND version <= ?",
+            (appid, user_id, safe, next_ver - CLOUD_VERSION_KEEP))
     db.execute(
         "INSERT INTO cloud_saves (game_id, user_id, name, size, body, updated_at) VALUES (?,?,?,?,?,datetime('now','localtime')) "
         "ON CONFLICT(game_id, user_id, name) DO UPDATE SET size=excluded.size, body=excluded.body, "
         "updated_at=datetime('now','localtime')",
         (appid, user_id, safe, len(body), body))
     db.commit()
-    return jsonify(ok=True, name=safe, bytes=len(body))
+    return jsonify(ok=True, name=safe, bytes=len(body), etag=hashlib.md5(body).hexdigest())
 
 
 @app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud", methods=["GET"])
@@ -4283,6 +4695,101 @@ def yqzxwork_cloud_file(appid, name):
     if err:
         return err
     return _cloud_file_for(appid, row["user_id"], name)
+
+
+@app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud/<path:name>/versions", methods=["GET"])
+@app.route("/api/yqzxwork/v1/apps/<int:appid>/cloud/<path:name>/versions", methods=["GET"])
+def yqzxwork_cloud_versions(appid, name):
+    """列出某个云存档的历史版本。"""
+    row, err = _require_client(appid)
+    if err:
+        return err
+    safe = _safe_save_name(name)
+    if safe is None:
+        return jsonify(ok=False, error="存档名不合法。"), 400
+    versions = get_db().execute(
+        "SELECT version, size, created_at FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=? "
+        "ORDER BY version DESC", (appid, row["user_id"], safe)).fetchall()
+    return jsonify(ok=True, versions=[{
+        "version": v["version"], "bytes": v["size"], "created_at": v["created_at"]
+    } for v in versions])
+
+
+@app.route("/api/yqzxhubwork/v1/apps/<int:appid>/cloud/<path:name>/restore", methods=["POST"])
+@app.route("/api/yqzxwork/v1/apps/<int:appid>/cloud/<path:name>/restore", methods=["POST"])
+def yqzxwork_cloud_restore(appid, name):
+    """把某个历史版本恢复为当前存档。"""
+    row, err = _require_client(appid)
+    if err:
+        return err
+    safe = _safe_save_name(name)
+    payload = request.get_json(silent=True) or {}
+    try:
+        version = int(payload.get("version", 0))
+    except (TypeError, ValueError):
+        version = 0
+    db = get_db()
+    v = db.execute(
+        "SELECT body, size FROM cloud_save_versions WHERE game_id=? AND user_id=? AND name=? AND version=?",
+        (appid, row["user_id"], safe, version)).fetchone()
+    if v is None:
+        return jsonify(ok=False, error="该版本不存在。"), 404
+    db.execute(
+        "INSERT INTO cloud_saves (game_id, user_id, name, size, body, updated_at) VALUES (?,?,?,?,?,datetime('now','localtime')) "
+        "ON CONFLICT(game_id, user_id, name) DO UPDATE SET size=excluded.size, body=excluded.body, "
+        "updated_at=datetime('now','localtime')",
+        (appid, row["user_id"], safe, v["size"], v["body"]))
+    db.commit()
+    return jsonify(ok=True, name=safe, version=version, bytes=v["size"])
+
+
+# ---------------------------------------------------------------- yqzxhubwork 成就 API
+@app.route("/api/yqzxhubwork/v1/apps/<int:appid>/achievements", methods=["GET"])
+@app.route("/api/yqzxwork/v1/apps/<int:appid>/achievements", methods=["GET"])
+def yqzxwork_achievements(appid):
+    """列出应用成就与当前用户的解锁状态。"""
+    row, err = _require_client(appid)
+    if err:
+        return err
+    db = get_db()
+    uid = row["user_id"]
+    rows = db.execute(
+        "SELECT a.*, CASE WHEN ua.user_id IS NULL THEN 0 ELSE 1 END AS unlocked, "
+        "ua.unlocked_at FROM achievements a LEFT JOIN user_achievements ua "
+        "ON ua.achievement_id=a.id AND ua.user_id=? WHERE a.game_id=? AND a.status='approved' ORDER BY a.id",
+        (uid, appid)).fetchall()
+    return jsonify(ok=True, achievements=[{
+        "code": a["code"], "name": a["name"], "description": a["description"],
+        "icon": a["icon"], "points": a["points"], "exp": a["exp"],
+        "unlocked": bool(a["unlocked"]), "unlocked_at": a["unlocked_at"] or "",
+    } for a in rows])
+
+
+@app.route("/api/yqzxhubwork/v1/apps/<int:appid>/achievements/<code>/unlock", methods=["POST"])
+@app.route("/api/yqzxwork/v1/apps/<int:appid>/achievements/<code>/unlock", methods=["POST"])
+def yqzxwork_achievement_unlock(appid, code):
+    """解锁成就：发放配置好的点数与经验；已解锁则幂等返回。"""
+    row, err = _require_client(appid)
+    if err:
+        return err
+    db = get_db()
+    uid = row["user_id"]
+    ach = db.execute("SELECT * FROM achievements WHERE game_id=? AND code=? AND status='approved'",
+                     (appid, code)).fetchone()
+    if ach is None:
+        return jsonify(ok=False, error="成就不存在。"), 404
+    if db.execute("SELECT 1 FROM user_achievements WHERE user_id=? AND achievement_id=?",
+                  (uid, ach["id"])).fetchone():
+        return jsonify(ok=True, unlocked=False, error="成就已解锁。")
+    db.execute("INSERT INTO user_achievements (user_id, achievement_id) VALUES (?,?)", (uid, ach["id"]))
+    if ach["points"]:
+        add_points(db, uid, ach["points"], "成就解锁：" + ach["name"])
+    if ach["exp"]:
+        add_exp(db, uid, ach["exp"], "成就解锁：" + ach["name"])
+    db.commit()
+    balance = db.execute("SELECT wallet_cents FROM users WHERE id=?", (uid,)).fetchone()[0]
+    return jsonify(ok=True, unlocked=True, code=code, name=ach["name"],
+                   points=ach["points"], exp=ach["exp"], wallet=balance)
 
 
 def _account_user():
@@ -4461,10 +4968,12 @@ def client_claim_points():
     if _claimed_today(db, user["id"]):
         return jsonify(ok=True, claimed=False, wallet=user["wallet_cents"],
                        error="今天已经签到过了。")
-    add_points(db, user["id"], 100, "每日签到")
+    rules = points_rules()
+    streak = _apply_signin(db, user["id"], rules)
     db.commit()
     balance = db.execute("SELECT wallet_cents FROM users WHERE id=?", (user["id"],)).fetchone()[0]
-    return jsonify(ok=True, claimed=True, wallet=balance)
+    return jsonify(ok=True, claimed=True, wallet=balance, streak=streak,
+                   exp_gain=rules["exp_signin"] + (rules["exp_signin_streak"] if streak > 1 else 0))
 
 
 @app.route("/api/client/v1/logout", methods=["POST"])
@@ -4654,22 +5163,20 @@ LEVEL_COLORS = [
 
 
 def level_of(user_id):
-    """等级：1 + 游戏数/2 + 评测数。返回 (level, level_color)。"""
-    db = get_db()
-    games = db.execute("SELECT COUNT(*) FROM library WHERE user_id=?", (user_id,)).fetchone()[0]
-    reviews = db.execute("SELECT COUNT(*) FROM reviews WHERE user_id=?", (user_id,)).fetchone()[0]
-    level = 1 + int(games or 0) // 2 + int(reviews or 0)
-    return level, LEVEL_COLORS[(level - 1) % len(LEVEL_COLORS)]
+    """按经验值返回 (level, level_color)，兼容旧的客户端调用。"""
+    user = get_db().execute("SELECT * FROM users WHERE id=?", (user_id,)).fetchone()
+    if user is None:
+        return 1, LEVEL_COLORS[0]
+    return level_info(user)[0], level_info(user)[2]
 
 
 def _client_profile(db, user):
-    """内部辅助函数：client profile。
-    """
+    """内部辅助函数：client profile（含经验等级信息）。"""
     is_dev = db.execute("SELECT 1 FROM games WHERE owner_id=?", (user["id"],)).fetchone()
     if is_dev is None:
         is_dev = db.execute("SELECT 1 FROM developers WHERE owner_id=? AND status='approved'",
                             (user["id"],)).fetchone()
-    level, level_color = level_of(user["id"])
+    level, progress, level_color = level_info(user)
     return {
         "id": user["id"],
         "username": user["username"],
@@ -4678,6 +5185,9 @@ def _client_profile(db, user):
         "is_developer": is_dev is not None,
         "level": level,
         "level_color": level_color,
+        "level_progress": progress,
+        "exp": int(user["exp"] if "exp" in user.keys() else 0),
+        "exp_per_level": points_rules()["exp_per_level"],
         "points": int(user["wallet_cents"] or 0),
         "claimed_today": _claimed_today(db, user["id"]),
     }
@@ -5327,6 +5837,80 @@ def admin_dashboard():
                            recent_users=recent_users, recent_reviews=recent_reviews)
 
 
+# ---------------------------------------------------------------- 管理后台：站点设置
+@app.route("/admin/settings", methods=["GET", "POST"])
+@admin_required
+def admin_settings():
+    """站点设置：页面布局、视觉样式、权限开关、积分规则、点数商店推荐。"""
+    db = get_db()
+    if request.method == "POST":
+        action = request.form.get("action") or "save"
+        if action == "save_layout":
+            # 首页板块：按表单提交顺序保存勾选的板块 key。
+            selected = [k for k in HOME_SECTIONS if request.form.get("sec_" + k[0])]
+            order = request.form.getlist("section_order")
+            if order:
+                selected.sort(key=lambda k: order.index(k[0]) if k[0] in order else 999)
+            set_setting("home_sections", json.dumps(selected, ensure_ascii=False))
+            flash("页面布局已保存。", "success")
+        elif action == "save_theme":
+            accent = (request.form.get("accent") or "").strip()
+            bg_page = (request.form.get("bg_page") or "").strip()
+            try:
+                radius = int(request.form.get("radius", 12))
+            except (TypeError, ValueError):
+                radius = 12
+            set_setting("theme", json.dumps({"accent": accent, "bg_page": bg_page, "radius": radius}))
+            flash("视觉样式已保存。", "success")
+        elif action == "save_permissions":
+            flags = {}
+            for key, _label, _default in PERMISSION_FLAGS:
+                flags[key] = 1 if request.form.get("perm_" + key) else 0
+            set_setting("permissions", json.dumps(flags))
+            flash("权限开关已保存。", "success")
+        elif action == "save_points_rules":
+            rules = points_rules()
+            for key in DEFAULT_POINTS_RULES:
+                val = request.form.get("rule_" + key)
+                if val is not None:
+                    try:
+                        rules[key] = max(0, int(val))
+                    except (TypeError, ValueError):
+                        pass
+            set_setting("points_rules", json.dumps(rules))
+            flash("积分与经验规则已保存。", "success")
+        elif action == "save_picks":
+            picks = [x.strip() for x in (request.form.get("point_picks") or "").split(",") if x.strip()]
+            featured = [x.strip() for x in (request.form.get("shop_featured") or "").split(",") if x.strip()]
+            set_setting("point_picks", json.dumps(picks, ensure_ascii=False))
+            set_setting("shop_featured", json.dumps(featured, ensure_ascii=False))
+            flash("点数商店推荐已保存。", "success")
+        db.commit()
+        return redirect(url_for("admin_settings"))
+
+    # 读取数据供模板渲染。
+    configured = get_json_setting("home_sections", [])
+    all_keys = [k for k, _ in HOME_SECTIONS]
+    if not configured:
+        configured = all_keys
+    sections = []
+    for key, label in HOME_SECTIONS:
+        sections.append({"key": key, "label": label, "enabled": key in configured,
+                         "order": configured.index(key) if key in configured else 99})
+    sections.sort(key=lambda s: s["order"])
+    theme = get_json_setting("theme", {})
+    if not isinstance(theme, dict):
+        theme = {}
+    flags = get_json_setting("permissions", {})
+    rules = points_rules()
+    all_items = load_shop_items()
+    return render_template(
+        "admin/settings.html", sections=sections, theme=theme, flags=flags,
+        permission_flags=PERMISSION_FLAGS, rules=rules, default_rules=DEFAULT_POINTS_RULES,
+        point_picks=get_setting("point_picks", ""), shop_featured=get_setting("shop_featured", ""),
+        all_items=all_items)
+
+
 @app.route("/admin/users")
 @admin_required
 def admin_users():
@@ -5886,6 +6470,17 @@ def login():
             flash("该帐户已被封禁。", "error")
             return render_template("login.html", username=username)
         session["uid"] = user["id"]
+        # 每日首次登录奖励：+100 点、+100 经验（按日期去重）。
+        db = get_db()
+        today = date.today().isoformat()
+        if db.execute("SELECT 1 FROM login_rewards WHERE user_id=? AND reward_date=?",
+                      (user["id"], today)).fetchone() is None:
+            db.execute("INSERT INTO login_rewards (user_id, reward_date) VALUES (?,?)", (user["id"], today))
+            rules = points_rules()
+            add_points(db, user["id"], rules["login"], "每日登录")
+            add_exp(db, user["id"], rules["exp_login"], "每日登录")
+            db.execute("UPDATE users SET last_login_date=? WHERE id=?", (today, user["id"]))
+            db.commit()
         flash("欢迎回来，{}！".format(user["nickname"]), "success")
         return redirect(_safe_next(url_for("index")))
     return render_template("login.html", username="")
@@ -5895,6 +6490,9 @@ def login():
 def register():
     """用户注册页与注册处理。
     """
+    if not permission_enabled("registration"):
+        flash("管理员已关闭用户注册。", "info")
+        return redirect(url_for("index"))
     if request.method == "POST":
         username = (request.form.get("username") or "").strip()
         password = request.form.get("password") or ""

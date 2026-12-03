@@ -1,0 +1,96 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 成就管理 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <h2>成就管理</h2>
+      <p class="hint">为「{{ game.name }}」配置成就。玩家通过 yqzxhubwork API 解锁后可获得点数与经验，可用于游戏内的成就系统。</p>
+      <p class="hint mono">API：GET /api/yqzxhubwork/v1/apps/{{ game.id }}/achievements · POST .../achievements/&lt;code&gt;/unlock</p>
+    </div>
+
+    <div class="panel">
+      <h3 class="media_sub">成就列表</h3>
+      {% if achievements %}
+      <div class="ach_grid">
+        {% for a in achievements %}
+        <div class="ach_card">
+          <div class="ach_icon">{{ a.icon }}</div>
+          <div class="ach_body">
+            <div class="ach_name">{{ a.name }} <span class="hint mono">{{ a.code }}</span></div>
+            <p class="hint">{{ a.description or '（无描述）' }}</p>
+            <div class="ach_meta">+{{ a.points }} 点 · +{{ a.exp }} 经验</div>
+          </div>
+          <div class="ach_actions">
+            <button type="button" class="btn_ghost ach_edit"
+              data-id="{{ a.id }}" data-code="{{ a.code }}" data-name="{{ a.name }}"
+              data-icon="{{ a.icon }}" data-points="{{ a.points }}" data-exp="{{ a.exp }}"
+              data-desc="{{ a.description }}">编辑</button>
+            <form method="post" action="{{ url_for('partner_app_achievements', gid=game.id) }}" onsubmit="return confirm('删除成就「{{ a.name }}」？');">
+              <input type="hidden" name="csrf" value="{{ csrf_token }}">
+              <input type="hidden" name="action" value="delete">
+              <input type="hidden" name="aid" value="{{ a.id }}">
+              <button type="submit" class="btn_ghost">删除</button>
+            </form>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="hint">还没有成就，用下方表单创建第一个。</p>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <h3 class="media_sub" id="ach_form_title">新建成就</h3>
+      <form method="post" action="{{ url_for('partner_app_achievements', gid=game.id) }}" class="ach_form js-autosave-hint" id="ach_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <input type="hidden" name="action" value="create" id="ach_action">
+        <input type="hidden" name="aid" value="" id="ach_aid">
+        <div class="ach_fields">
+          <label>成就编号（英文/数字）<input type="text" name="code" id="ach_code" maxlength="40" required placeholder="如 first_win"></label>
+          <label>名称<input type="text" name="name" id="ach_name" maxlength="60" required></label>
+          <label>图标（Emoji）<input type="text" name="icon" id="ach_icon" maxlength="10" value="🏆"></label>
+          <label>奖励点数<input type="number" name="points" id="ach_points" min="0" value="0"></label>
+          <label>奖励经验<input type="number" name="exp" id="ach_exp" min="0" value="0"></label>
+          <label class="wide">描述<input type="text" name="description" id="ach_desc" maxlength="200"></label>
+        </div>
+        <div class="form_actions">
+          <button type="submit" class="btn_primary" id="ach_submit">创建成就</button>
+          <button type="button" class="btn_ghost" id="ach_cancel" hidden>取消编辑</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+<script>
+(function () {
+  var form = document.getElementById('ach_form');
+  var actionEl = document.getElementById('ach_action');
+  var aidEl = document.getElementById('ach_aid');
+  var title = document.getElementById('ach_form_title');
+  var submit = document.getElementById('ach_submit');
+  var cancel = document.getElementById('ach_cancel');
+  document.querySelectorAll('.ach_edit').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var d = btn.dataset;
+      actionEl.value = 'edit'; aidEl.value = d.id;
+      document.getElementById('ach_code').value = d.code;
+      document.getElementById('ach_name').value = d.name;
+      document.getElementById('ach_icon').value = d.icon || '🏆';
+      document.getElementById('ach_points').value = d.points;
+      document.getElementById('ach_exp').value = d.exp;
+      document.getElementById('ach_desc').value = d.desc || '';
+      title.textContent = '编辑成就：' + d.name;
+      submit.textContent = '保存修改'; cancel.hidden = false;
+      form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+  cancel.addEventListener('click', function () {
+    form.reset(); actionEl.value = 'create'; aidEl.value = '';
+    title.textContent = '新建成就'; submit.textContent = '创建成就'; cancel.hidden = true;
+  });
+})();
+</script>
+{% endblock %}

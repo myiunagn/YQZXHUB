@@ -7,18 +7,24 @@
   <div class="wallet_balance">
     <h2>当前点数</h2>
     <div class="balance_amount">{{ '{:,}'.format(g.user['wallet_cents']) }} 点</div>
+    <div class="wallet_level">
+      <span class="sp_level_progress_badge" style="background: {{ level_color }}">LV.{{ level }}</span>
+      <span class="hint">{{ exp }} 经验 · 再获 {{ [rules.exp_per_level - (exp % rules.exp_per_level), 0]|max }} 经验升级</span>
+    </div>
+    <div class="wallet_level_bar"><i style="width: {{ (level_progress * 100)|round|int }}%"></i></div>
     <a class="btn_blue" href="{{ url_for('points_shop') }}">前往点数商店</a>
   </div>
 
   <div class="wallet_recharge">
     <h2>每日签到</h2>
-    <p>新账户从 0 点开始，每天签到获得 100 点。撰写评测每次获得 80 点。</p>
+    <p>每天首次登录 +{{ rules.login }} 点；签到 +{{ rules.signin }} 点 / +{{ rules.exp_signin }} 经验，连续签到额外 +{{ rules.signin_streak }} 点 / +{{ rules.exp_signin_streak }} 经验。发评论 +{{ rules.review }} 点，社区发文 +{{ rules.topic }} 点，应用被下载开发者得 +{{ rules.download_dev }} 点。</p>
+    {% if streak > 1 %}<p class="hint">已连续签到 {{ streak }} 天，继续保持！</p>{% endif %}
     {% if claimed_today %}
     <p>今天已经签到。</p>
     {% else %}
     <form method="post" action="{{ url_for('claim_points') }}">
       <input type="hidden" name="csrf" value="{{ csrf_token }}">
-      <button type="submit" class="btn_green">签到，领取 100 点</button>
+      <button type="submit" class="btn_green">签到，领取 {{ rules.signin }} 点</button>
     </form>
     {% endif %}
   </div>

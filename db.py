@@ -59,7 +59,12 @@ CREATE TABLE IF NOT EXISTS users (
     equip_tx TEXT NOT NULL DEFAULT '',
     equip_zybg TEXT NOT NULL DEFAULT '',
     equip_bq TEXT NOT NULL DEFAULT '',
-    equip_txk TEXT NOT NULL DEFAULT ''
+    equip_txk TEXT NOT NULL DEFAULT '',
+    exp INTEGER NOT NULL DEFAULT 0,
+    level INTEGER NOT NULL DEFAULT 1,
+    signin_streak INTEGER NOT NULL DEFAULT 0,
+    last_signin_date TEXT NOT NULL DEFAULT '',
+    last_login_date TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS wishlist (
     user_id INTEGER NOT NULL,
@@ -335,6 +340,19 @@ CREATE TABLE IF NOT EXISTS cloud_saves (
     updated_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
     UNIQUE (game_id, user_id, name)
 );
+-- 云存档版本历史：每次 PUT 覆盖前保留旧版本，支持回滚
+CREATE TABLE IF NOT EXISTS cloud_save_versions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL,
+    version INTEGER NOT NULL,
+    body BLOB NOT NULL,
+    size INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE (game_id, user_id, name, version)
+);
+CREATE INDEX IF NOT EXISTS idx_cloud_ver ON cloud_save_versions(game_id, user_id, name, version);
 CREATE TABLE IF NOT EXISTS client_tokens (
     token TEXT PRIMARY KEY,
     user_id INTEGER NOT NULL,
@@ -382,6 +400,62 @@ CREATE TABLE IF NOT EXISTS group_messages (
     created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
 );
 CREATE INDEX IF NOT EXISTS idx_group_messages_group ON group_messages(group_id, id);
+
+-- 经验值流水：记录每次经验增减（评论/社区/签到/下载等来源）
+CREATE TABLE IF NOT EXISTS exp_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    delta INTEGER NOT NULL,
+    reason TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime'))
+);
+CREATE INDEX IF NOT EXISTS idx_exp_log_user ON exp_log(user_id, id);
+-- 每日登录点数奖励：每天首次登录 +100 点，用日期去重
+CREATE TABLE IF NOT EXISTS login_rewards (
+    user_id INTEGER NOT NULL,
+    reward_date TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (user_id, reward_date)
+);
+-- 站点设置：页面布局（板块显隐与排序）、视觉样式、权限开关、点数商店推荐
+CREATE TABLE IF NOT EXISTS site_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL DEFAULT ''
+);
+-- 成就定义：开发者为应用配置成就
+CREATE TABLE IF NOT EXISTS achievements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id INTEGER NOT NULL,
+    code TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    icon TEXT NOT NULL DEFAULT '',
+    points INTEGER NOT NULL DEFAULT 0,
+    exp INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'approved',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE (game_id, code)
+);
+CREATE INDEX IF NOT EXISTS idx_achievements_game ON achievements(game_id, status);
+-- 用户已解锁的成就
+CREATE TABLE IF NOT EXISTS user_achievements (
+    user_id INTEGER NOT NULL,
+    achievement_id INTEGER NOT NULL,
+    unlocked_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    PRIMARY KEY (user_id, achievement_id)
+);
+-- 应用共享：把某个应用授权给其他开发者/团队协作者管理
+CREATE TABLE IF NOT EXISTS game_shares (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    game_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    role TEXT NOT NULL DEFAULT 'editor',
+    status TEXT NOT NULL DEFAULT 'accepted',
+    created_at TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+    UNIQUE (game_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_game_shares_game ON game_shares(game_id);
+CREATE INDEX IF NOT EXISTS idx_game_shares_user ON game_shares(user_id, status);
 """
 
 
@@ -430,6 +504,17 @@ def init_db(path, force=False):
     for field in ("equip_tx", "equip_zybg", "equip_bq", "equip_txk"):
         if field not in cols:
             conn.execute("ALTER TABLE users ADD COLUMN {} TEXT NOT NULL DEFAULT ''".format(field))
+    # 等级/经验/签到字段（旧库迁移）
+    if "exp" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN exp INTEGER NOT NULL DEFAULT 0")
+    if "level" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN level INTEGER NOT NULL DEFAULT 1")
+    if "signin_streak" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN signin_streak INTEGER NOT NULL DEFAULT 0")
+    if "last_signin_date" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN last_signin_date TEXT NOT NULL DEFAULT ''")
+    if "last_login_date" not in cols:
+        conn.execute("ALTER TABLE users ADD COLUMN last_login_date TEXT NOT NULL DEFAULT ''")
     bcols = {r[1] for r in conn.execute("PRAGMA table_info(builds)")}
     if "filename" not in bcols:
         conn.execute("ALTER TABLE builds ADD COLUMN filename TEXT NOT NULL DEFAULT ''")
@@ -545,6 +630,16 @@ def init_db(path, force=False):
             "install_method=COALESCE((SELECT s.install_method FROM sdk_settings s WHERE s.game_id=builds.game_id), 'archive'), "
             "installer_args=COALESCE((SELECT s.installer_args FROM sdk_settings s WHERE s.game_id=builds.game_id), ''), "
             "launch_exe=COALESCE((SELECT s.launch_exe FROM sdk_settings s WHERE s.game_id=builds.game_id), '')")
+    # 站点默认设置（只写入缺失的键，管理员后续可改）。
+    defaults = {
+        "home_sections": "",       # 首页板块显隐与排序，空表示用默认顺序
+        "theme": "",               # 视觉样式覆盖（accent/radius 等），空表示默认黑白灰
+        "permissions": "",         # 权限开关 JSON，空表示全部按默认开启
+        "point_picks": "",         # 商店首页点数精选（物品 code 列表）
+        "shop_featured": "",       # 点数商店页顶部推荐（物品 code 列表）
+    }
+    for key, value in defaults.items():
+        conn.execute("INSERT OR IGNORE INTO site_settings (key, value) VALUES (?,?)", (key, value))
     # 不再自动写入种子数据：管理员通过 /setup 创建，商店物品由用户自行添加。
     conn.commit()
     conn.close()

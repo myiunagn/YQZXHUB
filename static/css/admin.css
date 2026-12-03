@@ -410,3 +410,62 @@ h2 { font-size: 15px; font-weight: 500; color: var(--text-bright); margin-bottom
 }
 .admin_form_grid input[type="file"] { padding: 6px; }
 .admin_form_grid textarea { resize: vertical; }
+
+/* ============================================================
+   站点设置：布局 / 视觉 / 权限 / 规则 / 推荐
+   ============================================================ */
+.set_card {
+  background: var(--grad-panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px 22px;
+  margin-bottom: 16px;
+}
+.set_card_head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.set_card_head h2 { font-size: 17px; color: #fff; }
+.set_form { display: flex; flex-direction: column; gap: 12px; }
+.set_form .form_actions { margin-top: 4px; }
+.btn_sm.primary { background: var(--grad-white-btn); color: #111; font-weight: 700; }
+/* 布局排序 */
+.layout_list { display: flex; flex-direction: column; gap: 8px; }
+.layout_row {
+  display: flex; align-items: center; gap: 12px; background: var(--grad-panel-2);
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px;
+}
+.layout_row.dragging { opacity: .5; }
+.drag_handle { cursor: grab; color: var(--text-dim); font-size: 14px; letter-spacing: -4px; user-select: none; }
+.switch_row { display: flex; align-items: center; gap: 10px; cursor: pointer; flex: 1; }
+.switch_row input { width: 16px; height: 16px; accent-color: #fff; }
+.sec_name { color: var(--text-bright); font-size: 13px; font-weight: 600; }
+.sec_key { font-size: 11px; }
+/* 视觉样式 */
+.theme_preview { display: flex; align-items: center; gap: 14px; padding: 16px; background: #101010; border: 1px solid var(--border); border-radius: 10px; }
+.pv_btn { background: var(--pv-accent); color: #111; padding: 7px 16px; border-radius: var(--pv-radius); font-size: 12px; font-weight: 700; }
+.pv_card { background: #1e1e1e; color: #ddd; padding: 10px 18px; border: 1px solid #333; border-radius: var(--pv-radius); font-size: 12px; }
+/* 权限开关 */
+.perm_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+@media (max-width: 900px) { .perm_grid { grid-template-columns: 1fr; } }
+.perm_item {
+  display: flex; align-items: center; gap: 10px; cursor: pointer;
+  background: var(--grad-panel-2); border: 1px solid var(--border);
+  border-radius: 10px; padding: 11px 14px;
+}
+.perm_item input { position: absolute; opacity: 0; pointer-events: none; }
+.switch_ui { width: 34px; height: 20px; border-radius: 12px; background: #444; position: relative; flex: none; transition: background .2s; }
+.switch_ui::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #bbb; transition: transform .2s, background .2s; }
+.perm_item input:checked + .switch_ui { background: var(--grad-white-btn); }
+.perm_item input:checked + .switch_ui::after { transform: translateX(14px); background: #111; }
+.perm_label { color: var(--text-bright); font-size: 13px; font-weight: 600; flex: 1; }
+.perm_key { font-size: 10px; }
+/* 规则表 */
+.rules_grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+@media (max-width: 900px) { .rules_grid { grid-template-columns: 1fr; } }
+.rules_col h3 { color: #fff; font-size: 14px; margin-bottom: 12px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+.rules_col label, .set_form label.wide { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--text-dim); font-size: 12px; margin-bottom: 9px; }
+.rules_col input[type="number"] { width: 110px; background: var(--grad-input); border: 1px solid var(--border); color: var(--text-bright); border-radius: 8px; padding: 6px 10px; font: inherit; }
+.set_form label.wide input[type="text"] { flex: 1; background: var(--grad-input); border: 1px solid var(--border); color: var(--text-bright); border-radius: 8px; padding: 8px 10px; font: inherit; }
+/* 推荐编号 */
+.picks_ref { background: var(--grad-panel-2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.picks_tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pick_tag { background: #2a2a2a; border: 1px solid #444; color: #ccc; border-radius: 6px; padding: 4px 9px; font: 11px monospace; cursor: pointer; }
+.pick_tag:hover { background: #fff; color: #111; }

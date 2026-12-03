@@ -156,3 +156,23 @@
   - 保留 760px 以下移动端单列适配。
 - **缓存版本**：`templates/partner_base.html` 的 partner.css 版本 v19 → v20。
 - **验证**：Playwright 截图（图标/Logo/主视觉/截图/视频区块）确认纵向大卡片布局、大标题醒目、黑白灰风格统一；登录访问商店页 200，未登录 302；正式交付库保持空库（0 用户 / 0 游戏）。
+
+---
+
+## 追加：站点设置 / 积分经验体系 / 点数商店分类横排 / 团队共享 / 成就与云存档 / 权限开关
+
+- **站点设置（管理后台 `/admin/settings`）**：新增 `site_settings` 表（key-value）与 5 类设置，管理员可视化配置：
+  - **页面布局**：商店首页 10 个板块的显隐与拖动排序（`home_sections`）；`index.html` 每个板块按 `active_home_sections()` 控制渲染。
+  - **视觉样式**：强调色 / 页面底色 / 圆角（`theme`），`theme_css()` 生成覆盖 `:root` 变量的 CSS 注入 `base.html`，全站即时生效，颜色值做正则白名单校验防注入。
+  - **权限开关**：网页下载、客户端安装包下载、客户端 API、yqzxhubwork API、注册、社区、评测、点数商店、开发者入驻共 9 项（`permissions`）；`before_request` 统一拦截 API 开关（返回 503），各业务路由按开关拦截。`client_download` 等入口也纳入。
+  - **积分与经验规则**（`points_rules`）：管理员可配置登录/发评论/社区回复/社区发文/被下载/签到/连签的点数与经验，以及升级经验、每日社区经验上限。
+  - **点数商店推荐**（`point_picks` / `shop_featured`）：管理员指定物品 code，控制商店首页「点数精选」与点数商店页顶部「精选推荐」。
+- **积分与等级体系重构**：
+  - 新增 `users.exp/level/signin_streak/last_signin_date/last_login_date` 字段、`exp_log` 经验流水、`login_rewards` 每日登录去重表。
+  - **点数规则**：每日首次登录 +100（登录奖励）、发评论 +50、社区回复 +50、社区发文 +200、应用被下载给开发者 +400（按 下载者+游戏 去重防刷）、签到 +50、连签额外 +100。
+  - **经验规则**：与点数对应，另外签到 +50、连签 +100；**评论/社区发文每日经验上限 200**（`community=True` 自动截断）；**200 经验升 1 级**。`level_info()` 统一计算，`_profile_data`、个人主页、钱包页、`_client_profile` 均改用经验等级。
+- **点数商店 UI 改版**（`points_shop.html` + `store.css`）：按游戏/系列分组，**每个分类一整排、横向可滑动卡片**（滚轮横向滚动 + 拖拽），排不下用滚动不挤压；顶部「精选推荐」由管理员指定。CSS 版本 store v24。
+- **团队应用共享**：新增 `game_shares` 表；应用拥有者可在 `/partner/app/<gid>/share` 把应用共享给其他已认证开发者，对方即可共同管理（商店/版本/成就/yqzxhubwork）。`can_manage_game()` 统一判定拥有或共享，`get_owned_game()` 放行共享者；侧栏新增「应用共享」入口。
+- **成就系统**：新增 `achievements`/`user_achievements` 表；开发者在 `/partner/app/<gid>/achievements` 配置成就（编号/名称/图标/奖励点数/经验）；yqzxhubwork 新增 `GET .../achievements`（含解锁状态）与 `POST .../achievements/<code>/unlock`（幂等解锁、发放点数与经验），新旧 API 路径兼容。
+- **云存档优化**：新增 `cloud_save_versions` 表；PUT 覆盖前归档旧版本（保留 5 个），新增 `GET .../versions` 版本列表、`POST .../restore` 回滚；下载响应带 MD5 ETag，列表含版本数；DELETE 清理历史。
+- **验证**：`test_bigfeature.py` / `test_deep.py` 全部通过（站点设置保存、等级升级、经验上限、登录/签到/连签、成就解锁、云存档版本与回滚、下载奖励与去重、布局显隐、权限开关 503、各页面 200）；Playwright 截图确认点数商店分类横排、站点设置五分区、成就页、钱包页等级经验展示。交付库仍为空库（0 用户 / 0 游戏）。

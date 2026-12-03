@@ -25,47 +25,85 @@
   {% endfor %}
 </div>
 
-{% if items %}
-<div class="points_grid">
-  {% for it in items %}
-  <article class="point_card shop{% if it.equipped %} equipped{% endif %} token_card">
-    <div class="token_img_box{% if it.folder == 'txk' %} frame_box{% endif %}">
-      <img src="{{ it.url }}" alt="{{ it.name }}">
-    </div>
-    <div class="point_card_body">
-      <div class="point_card_kind">{{ it.category or '通用' }} · {{ it.kind_label }}</div>
-      <div class="point_card_name">{{ it.name }}</div>
-      <p>{{ it.description }}</p>
-      <div class="point_card_row">
-        <div class="point_card_cost">{% if it.free %}免费{% else %}{{ '{:,}'.format(it.price) }} 点{% endif %}</div>
-        {% if it.equipped %}
-          <span class="owned_mark">使用中</span>
-        {% elif g.user %}
-          {% if it.kind == 'background' %}
-          <form method="post" action="{{ url_for('redeem_background', bg_id=it.id) }}">
-            <input type="hidden" name="csrf" value="{{ csrf_token }}">
-            <button class="btn_green" type="submit">{{ '设为背景' if it.owned else ('领取' if it.free else '兑换') }}</button>
-          </form>
-          {% elif it.owned %}
-          <form method="post" action="{{ url_for('equip_token', folder=it.folder, item_id=it.id) }}">
-            <input type="hidden" name="csrf" value="{{ csrf_token }}">
-            <button class="btn_green" type="submit">使用</button>
-          </form>
-          {% else %}
-          <form method="post" action="{{ url_for('redeem_token', folder=it.folder, item_id=it.id) }}">
-            <input type="hidden" name="csrf" value="{{ csrf_token }}">
-            <button class="btn_green" type="submit">{{ '领取' if it.free else '兑换' }}</button>
-          </form>
-          {% endif %}
+{% macro point_card(it) %}
+<article class="point_card shop{% if it.equipped %} equipped{% endif %} token_card">
+  <div class="token_img_box{% if it.folder == 'txk' %} frame_box{% endif %}">
+    <img src="{{ it.url }}" alt="{{ it.name }}" loading="lazy">
+  </div>
+  <div class="point_card_body">
+    <div class="point_card_kind">{{ it.category or '通用' }} · {{ it.kind_label }}</div>
+    <div class="point_card_name">{{ it.name }}</div>
+    <p>{{ it.description }}</p>
+    <div class="point_card_row">
+      <div class="point_card_cost">{% if it.free %}免费{% else %}{{ '{:,}'.format(it.price) }} 点{% endif %}</div>
+      {% if it.equipped %}
+        <span class="owned_mark">使用中</span>
+      {% elif g.user %}
+        {% if it.kind == 'background' %}
+        <form method="post" action="{{ url_for('redeem_background', bg_id=it.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="btn_green" type="submit">{{ '设为背景' if it.owned else ('领取' if it.free else '兑换') }}</button>
+        </form>
+        {% elif it.owned %}
+        <form method="post" action="{{ url_for('equip_token', folder=it.folder, item_id=it.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="btn_green" type="submit">使用</button>
+        </form>
         {% else %}
-          <a class="btn_green" href="{{ url_for('login', next=request.full_path) }}">登录</a>
+        <form method="post" action="{{ url_for('redeem_token', folder=it.folder, item_id=it.id) }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token }}">
+          <button class="btn_green" type="submit">{{ '领取' if it.free else '兑换' }}</button>
+        </form>
         {% endif %}
-      </div>
+      {% else %}
+        <a class="btn_green" href="{{ url_for('login', next=request.full_path) }}">登录</a>
+      {% endif %}
     </div>
-  </article>
+  </div>
+</article>
+{% endmacro %}
+
+{# 管理员指定的顶部推荐 #}
+{% if featured and not category %}
+<section class="shop_featured">
+  <div class="home_title_row"><h2 class="home_title">精选推荐</h2><span class="hint">由管理员挑选</span></div>
+  <div class="shop_row_scroll">{% for it in featured %}{{ point_card(it) }}{% endfor %}</div>
+</section>
+{% endif %}
+
+{% if groups %}
+  {% for g in groups %}
+  <section class="shop_category_row">
+    <div class="home_title_row">
+      <h2 class="home_title">{{ g.category }}</h2>
+      <a class="btn_small" href="{{ url_for('points_shop', category=g.category) }}">查看全部</a>
+    </div>
+    <div class="shop_row_scroll">
+      {% for it in g['items'] %}{{ point_card(it) }}{% endfor %}
+    </div>
+  </section>
   {% endfor %}
-</div>
 {% else %}
 <p class="hint" style="padding:24px;text-align:center;">这个分类还没有上架装饰物品。</p>
 {% endif %}
+
+<script>
+(function () {
+  // 分类横排：鼠标滚轮横向滚动 + 拖拽滑动。
+  document.querySelectorAll('.shop_row_scroll').forEach(function (row) {
+    row.addEventListener('wheel', function (e) {
+      if (row.scrollWidth > row.clientWidth) {
+        e.preventDefault();
+        row.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+    var down = false, startX = 0, startScroll = 0;
+    row.addEventListener('mousedown', function (e) { down = true; startX = e.pageX; startScroll = row.scrollLeft; });
+    window.addEventListener('mouseup', function () { down = false; });
+    row.addEventListener('mousemove', function (e) {
+      if (down) row.scrollLeft = startScroll - (e.pageX - startX);
+    });
+  });
+})();
+</script>
 {% endblock %}

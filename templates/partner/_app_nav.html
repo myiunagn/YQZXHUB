@@ -15,6 +15,10 @@
     <a href="{{ url_for('partner_app_reports', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_reports' %}active{% endif %}">销售报告</a>
     <a href="{{ url_for('partner_app_builds', gid=game.id) }}" class="{% if request.endpoint in ('partner_app_builds', 'partner_build_download', 'partner_app_settings') %}active{% endif %}">版本管理</a>
     <a href="{{ url_for('partner_app_sdk', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_sdk' %}active{% endif %}">yqzxhubwork</a>
+    <a href="{{ url_for('partner_app_achievements', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_achievements' %}active{% endif %}">成就管理</a>
+    {% if game.owner_id == g.user['id'] %}
+    <a href="{{ url_for('partner_app_share', gid=game.id) }}" class="{% if request.endpoint == 'partner_app_share' %}active{% endif %}">应用共享</a>
+    {% endif %}
   </nav>
   <div class="app_sidebar_foot">
     <a href="{{ url_for('game_page', gid=game.id) }}" target="_blank">在商店中查看 ↗</a>

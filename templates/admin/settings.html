@@ -1,0 +1,164 @@
+{% extends "admin_base.html" %}
+{% block title %}站点设置 - 管理控制台{% endblock %}
+{% block content %}
+<div class="admin_page_head">
+  <h1>站点设置</h1>
+  <p>统一配置首页页面布局、整站视觉样式、功能权限开关、积分经验规则与点数商店推荐。</p>
+</div>
+
+{% macro card(title, subtitle) %}
+<section class="set_card">
+  <div class="set_card_head"><h2>{{ title }}</h2>{% if subtitle %}<span class="hint">{{ subtitle }}</span>{% endif %}</div>
+  {{ caller() }}
+</section>
+{% endmacro %}
+
+{# ---------- 页面布局 ---------- #}
+{% call card('页面布局', '控制商店首页各板块是否显示与排列顺序') %}
+<form method="post" class="set_form">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="save_layout">
+  <div class="layout_list" id="layout_list">
+    {% for s in sections %}
+    <div class="layout_row" draggable="true" data-key="{{ s.key }}">
+      <span class="drag_handle" title="拖动排序">⋮⋮</span>
+      <input type="hidden" class="sec_order" name="section_order" value="{{ s.key }}">
+      <label class="switch_row">
+        <input type="checkbox" name="sec_{{ s.key }}" {% if s.enabled %}checked{% endif %}>
+        <span class="sec_name">{{ s.label }}</span>
+        <span class="sec_key hint mono">{{ s.key }}</span>
+      </label>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint">勾选需要显示的板块，拖动行可调整顺序。保存后刷新商店首页生效。</p>
+  <div class="form_actions"><button type="submit" class="btn_sm primary">保存布局</button></div>
+</form>
+{% endcall %}
+
+{# ---------- 视觉样式 ---------- #}
+{% call card('视觉样式', '覆盖全站强调色、页面底色与圆角') %}
+<form method="post" class="set_form admin_form_grid">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="save_theme">
+  <label>强调色<input type="color" name="accent" value="{{ theme.get('accent') or '#ffffff' }}"></label>
+  <label>页面底色<input type="color" name="bg_page" value="{{ theme.get('bg_page') or '#0d0d0d' }}"></label>
+  <label>圆角（px）<input type="number" name="radius" min="0" max="40" value="{{ theme.get('radius') or 12 }}"></label>
+  <div class="theme_preview" style="--pv-accent:{{ theme.get('accent') or '#ffffff' }};--pv-radius:{{ theme.get('radius') or 12 }}px;">
+    <span class="pv_btn">白色按钮</span><span class="pv_card">圆角卡片预览</span>
+  </div>
+  <div class="form_actions wide"><button type="submit" class="btn_sm primary">保存样式</button></div>
+</form>
+{% endcall %}
+
+{# ---------- 权限开关 ---------- #}
+{% call card('权限开关', '一键开启或关闭对应功能，关闭后相关入口与接口将不可用') %}
+<form method="post" class="set_form">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="save_permissions">
+  <div class="perm_grid">
+    {% for key, label, default in permission_flags %}
+    <label class="perm_item">
+      <input type="checkbox" name="perm_{{ key }}" {% if flags.get(key, default) %}checked{% endif %}>
+      <span class="switch_ui"></span>
+      <span class="perm_label">{{ label }}</span>
+      <span class="perm_key hint mono">{{ key }}</span>
+    </label>
+    {% endfor %}
+  </div>
+  <div class="form_actions"><button type="submit" class="btn_sm primary">保存权限</button></div>
+</form>
+{% endcall %}
+
+{# ---------- 积分与经验规则 ---------- #}
+{% call card('积分与经验规则', '配置各行为奖励；经验每 200 点升 1 级，评论/社区每日经验上限可设') %}
+<form method="post" class="set_form">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="save_points_rules">
+  <div class="rules_grid">
+    <div class="rules_col">
+      <h3>点数奖励</h3>
+      <label>每日登录 <input type="number" min="0" name="rule_login" value="{{ rules.login }}"></label>
+      <label>发评论 <input type="number" min="0" name="rule_review" value="{{ rules.review }}"></label>
+      <label>社区回复 <input type="number" min="0" name="rule_reply" value="{{ rules.reply }}"></label>
+      <label>社区发文 <input type="number" min="0" name="rule_topic" value="{{ rules.topic }}"></label>
+      <label>应用被下载（给开发者） <input type="number" min="0" name="rule_download_dev" value="{{ rules.download_dev }}"></label>
+      <label>每日签到 <input type="number" min="0" name="rule_signin" value="{{ rules.signin }}"></label>
+      <label>连续签到额外 <input type="number" min="0" name="rule_signin_streak" value="{{ rules.signin_streak }}"></label>
+    </div>
+    <div class="rules_col">
+      <h3>经验奖励</h3>
+      <label>每日登录 <input type="number" min="0" name="rule_exp_login" value="{{ rules.exp_login }}"></label>
+      <label>发评论 <input type="number" min="0" name="rule_exp_review" value="{{ rules.exp_review }}"></label>
+      <label>社区回复 <input type="number" min="0" name="rule_exp_reply" value="{{ rules.exp_reply }}"></label>
+      <label>社区发文 <input type="number" min="0" name="rule_exp_topic" value="{{ rules.exp_topic }}"></label>
+      <label>应用被下载 <input type="number" min="0" name="rule_exp_download_dev" value="{{ rules.exp_download_dev }}"></label>
+      <label>每日签到 <input type="number" min="0" name="rule_exp_signin" value="{{ rules.exp_signin }}"></label>
+      <label>连续签到额外 <input type="number" min="0" name="rule_exp_signin_streak" value="{{ rules.exp_signin_streak }}"></label>
+      <label>升级所需经验 <input type="number" min="1" name="rule_exp_per_level" value="{{ rules.exp_per_level }}"></label>
+      <label>评论/社区每日经验上限 <input type="number" min="0" name="rule_daily_exp_cap" value="{{ rules.daily_exp_cap }}"></label>
+    </div>
+  </div>
+  <div class="form_actions"><button type="submit" class="btn_sm primary">保存规则</button></div>
+</form>
+{% endcall %}
+
+{# ---------- 点数商店推荐 ---------- #}
+{% call card('点数商店推荐', '填写物品编号（code），多个用英文逗号分隔，按填写顺序展示') %}
+<form method="post" class="set_form">
+  <input type="hidden" name="csrf" value="{{ csrf_token }}">
+  <input type="hidden" name="action" value="save_picks">
+  <label class="wide">商店首页「点数精选」<input type="text" name="point_picks" value="{{ point_picks }}" placeholder="例如: tx_pvz_01, bq_xxx"></label>
+  <label class="wide">点数商店页顶部推荐<input type="text" name="shop_featured" value="{{ shop_featured }}" placeholder="例如: zybg_pvz_01"></label>
+  {% if all_items %}
+  <div class="picks_ref">
+    <span class="hint">可用物品编号（点击填入上方的输入框）：</span>
+    <div class="picks_tags">
+      {% for it in all_items %}
+      <button type="button" class="pick_tag" data-code="{{ it.code }}" title="{{ it.name }}">{{ it.code }}</button>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <p class="hint">点数商店暂无物品，请先在「点数商店」中添加。</p>
+  {% endif %}
+  <div class="form_actions"><button type="submit" class="btn_sm primary">保存推荐</button></div>
+</form>
+{% endcall %}
+
+<script>
+(function () {
+  // 板块拖动排序
+  var list = document.getElementById('layout_list');
+  if (list) {
+    var dragging = null;
+    list.querySelectorAll('.layout_row').forEach(function (row) {
+      row.addEventListener('dragstart', function () { dragging = row; });
+      row.addEventListener('dragover', function (e) { e.preventDefault(); });
+      row.addEventListener('drop', function (e) {
+        if (dragging && dragging !== row) {
+          var box = row.getBoundingClientRect();
+          if (e.clientY < box.top + box.height / 2) list.insertBefore(dragging, row);
+          else list.insertBefore(dragging, row.nextSibling);
+        }
+      });
+    });
+    list.addEventListener('dragend', function () {
+      list.querySelectorAll('.layout_row').forEach(function (r) {
+        r.querySelector('.sec_order').value = r.getAttribute('data-key');
+      });
+    });
+  }
+  // 点击物品编号追加到推荐输入框
+  var picks = document.querySelector('[name=point_picks]');
+  document.querySelectorAll('.pick_tag').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      if (!picks) return;
+      var cur = picks.value.split(',').map(function (x) { return x.trim(); }).filter(Boolean);
+      if (cur.indexOf(btn.dataset.code) === -1) cur.push(btn.dataset.code);
+      picks.value = cur.join(', ');
+    });
+  });
+})();
+</script>
+{% endblock %}

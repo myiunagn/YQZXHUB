@@ -1,0 +1,51 @@
+{% extends "partner_base.html" %}
+{% block title %}{{ game.name }} · 应用共享 - YQZXHUB NEXT{% endblock %}
+{% block content %}
+<div class="app_layout">
+  {% include "partner/_app_nav.html" %}
+  <div class="app_main">
+    <div class="panel">
+      <h2>应用共享（团队协作）</h2>
+      <p class="hint">把「{{ game.name }}」共享给其他已通过认证的开发者，对方即可在开发者门户中共同管理此应用（商店设置、版本、成就、yqzxhubwork 等）。这适合团队里多人协作维护同一个团体应用。</p>
+    </div>
+
+    <div class="panel">
+      <h3 class="media_sub">已共享的协作者</h3>
+      {% if shares %}
+      <div class="share_list">
+        {% for s in shares %}
+        <div class="share_row">
+          <span class="share_avatar">{{ s.nickname[:1] }}</span>
+          <span class="share_name">{{ s.nickname }} <span class="hint mono">@{{ s.username }}</span></span>
+          <span class="status_pill">编辑者</span>
+          <form method="post" action="{{ url_for('partner_app_share_remove', gid=game.id, uid=s.user_id) }}">
+            <input type="hidden" name="csrf" value="{{ csrf_token }}">
+            <button type="submit" class="btn_ghost">撤销共享</button>
+          </form>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <p class="hint">还没有共享给任何人。</p>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <h3 class="media_sub">添加协作者</h3>
+      <form method="post" action="{{ url_for('partner_app_share', gid=game.id) }}" class="share_form">
+        <input type="hidden" name="csrf" value="{{ csrf_token }}">
+        <label>选择已认证的开发者
+          <select name="member" required>
+            <option value="">选择开发者…</option>
+            {% for c in candidates %}
+            <option value="{{ c.id }}">{{ c.nickname }}（@{{ c.username }}）</option>
+            {% endfor %}
+          </select>
+        </label>
+        <div class="form_actions"><button type="submit" class="btn_primary">共享应用</button></div>
+        {% if not candidates %}<p class="hint">暂无可共享的已认证开发者。</p>{% endif %}
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

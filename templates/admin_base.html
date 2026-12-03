@@ -42,6 +42,7 @@
       <a href="{{ url_for('admin_keys') }}" class="{% if request.endpoint in ('admin_keys', 'admin_keys_generate', 'admin_key_action') %}active{% endif %}">密钥审计</a>
       <a href="{{ url_for('admin_notices') }}" class="{% if request.endpoint in ('admin_notices', 'admin_notice_create', 'admin_notice_action') %}active{% endif %}">站内通知</a>
       <a href="{{ url_for('admin_shop_items') }}" class="{% if request.endpoint in ('admin_shop_items', 'admin_shop_item_action') %}active{% endif %}">点数商店{% if admin_pending_items %}<span class="nav_badge">{{ admin_pending_items }}</span>{% endif %}</a>
+      <a href="{{ url_for('admin_settings') }}" class="{% if request.endpoint == 'admin_settings' %}active{% endif %}">站点设置</a>
     </nav>
   </aside>
 

@@ -1609,6 +1609,25 @@ body.chat_page #footer { display: none; }
 .owned_mark { color: #8d8d8d; font-size: 13px; }
 .points_grid .point_card.shop { min-height: 100%; }
 
+/* 点数商店：按分类整排横向滑动卡片（排不下用滚动，而不是挤在一起） */
+.shop_featured, .shop_category_row { margin-bottom: 30px; }
+.shop_featured { padding: 16px 18px; background: var(--bg-box); border-radius: var(--radius); border: 1px solid #2a2a2a; }
+.shop_row_scroll {
+  display: flex; gap: 14px; overflow-x: auto; padding: 4px 2px 12px;
+  scroll-snap-type: x mandatory; cursor: grab;
+}
+.shop_row_scroll::-webkit-scrollbar { height: 8px; }
+.shop_row_scroll::-webkit-scrollbar-track { background: #141414; border-radius: 8px; }
+.shop_row_scroll::-webkit-scrollbar-thumb { background: #3a3a3a; border-radius: 8px; }
+.shop_row_scroll::-webkit-scrollbar-thumb:hover { background: #555; }
+.shop_row_scroll .point_card.shop {
+  flex: 0 0 210px; scroll-snap-align: start; background: var(--bg-box);
+  border: 1px solid #2a2a2a; border-radius: var(--radius); overflow: hidden;
+}
+.shop_row_scroll .point_card.shop:hover { border-color: #555; }
+.shop_row_scroll .point_card img { aspect-ratio: 1; object-fit: contain; padding: 8px; }
+@media (max-width: 700px) { .shop_row_scroll .point_card.shop { flex-basis: 170px; } }
+
 /* ============================================================
    响应式
    ============================================================ */

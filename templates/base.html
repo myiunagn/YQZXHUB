@@ -9,7 +9,8 @@
 <link rel="icon" type="image/x-icon" href="{{ url_for('static', filename='images/icon.ico') }}">
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/favicon-32.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/favicon-32.png') }}">
-<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=23">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/store.css') }}?v=24">
+<style id="site-theme">{{ theme_css()|safe }}</style>
 <!--[if IE]><link rel="stylesheet" href="{{ url_for('static', filename='css/store.ie.css') }}?v=18"><![endif]-->
 {% block head %}{% endblock %}
 </head>

@@ -25,6 +25,7 @@
         <span class="sp_level_progress_badge" style="background: {{ level_color }}">LV.{{ level }}</span>
         <div class="sp_level_progress_bar"><i style="width: {{ (level_progress * 100)|round|int }}%"></i></div>
         <span class="sp_level_progress_next">LV.{{ level + 1 }}</span>
+        <span class="sp_exp_text hint" title="当前经验">{{ user_exp }} 经验</span>
       </div>
       {% if is_own %}
       <div class="sp_head_actions">
